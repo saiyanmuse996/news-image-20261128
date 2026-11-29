@@ -1104,12 +1104,12 @@ def draw_scene_overlays(
     tag: str,
     fonts: FontBank,
 ):
-    f_chip = fonts.get("bold", 8)
+    f_chip = fonts.get("bold", 9.5)
     loc_w = int(math.ceil(text_w(draw, loc, f_chip)))
     pill_x = x0 + 5
     pill_y = y0 + 5
-    pill_h = 14
-    total_loc_w = 15 + loc_w + 8
+    pill_h = 18
+    total_loc_w = 18 + 2 + loc_w + 6
     aa_round_rect(canvas, pill_x, pill_y, total_loc_w, pill_h, 7, NAVY_DARK, border_col=(255, 255, 255))
     aa_circle(canvas, pill_x, pill_y, pill_h, RED, border_col=(255, 255, 255))
 
@@ -1124,16 +1124,16 @@ def draw_scene_overlays(
     )
     lb = f_chip.getbbox(loc)
     draw.text(
-        (pill_x + 16, pill_y + (pill_h - (lb[3] - lb[1])) / 2 - lb[1]),
+        (pill_x + 20, pill_y + (pill_h - (lb[3] - lb[1])) / 2 - lb[1]),
         loc,
         font=f_chip,
         fill=(255, 255, 255),
     )
 
     tag_col = CRIMSON if any(k in tag for k in ("DEAD", "DRONES", "M5.0", "WARPLANES")) else NAVY_DARK
-    tw = int(math.ceil(text_w(draw, tag, f_chip))) + 10
+    tw = int(math.ceil(text_w(draw, tag, f_chip))) + 12
     tx = x0 + w - 5 - tw
-    draw_pill(canvas, draw, tx, pill_y, tag, f_chip, tag_col, (255, 255, 255), pad_x=5, h=pill_h, radius=7, border_col=(255, 255, 255))
+    draw_pill(canvas, draw, tx, pill_y, tag, f_chip, tag_col, (255, 255, 255), pad_x=6, h=pill_h, radius=7, border_col=(255, 255, 255))
 
 
 def generate_newspaper() -> Path:
@@ -1166,7 +1166,7 @@ def generate_newspaper() -> Path:
     # ------------------------------------------------------------------
     # 3. NUMBERS TICKER STRIP (y = 77 .. 117)
     # ------------------------------------------------------------------
-    tk_y0, tk_y1 = 77, 117
+    tk_y0, tk_y1 = 77, 109
     draw.rectangle([MX, tk_y0, WIDTH - MX, tk_y1], fill=CARD_BG)
     draw.line([(MX, tk_y0), (WIDTH - MX, tk_y0)], fill=RULE_DARK, width=1)
     draw.line([(MX, tk_y1), (WIDTH - MX, tk_y1)], fill=RULE_DARK, width=1)
@@ -1179,10 +1179,10 @@ def generate_newspaper() -> Path:
         if idx > 0:
             draw.line([(cx0, tk_y0 + 4), (cx0, tk_y1 - 4)], fill=RULE_LIGHT, width=1)
         px = cx0 + 7
-        draw.text((px, tk_y0 + 2), num_txt, font=f_tk_num, fill=ncol)
+        draw.text((px, tk_y0 + 1), num_txt, font=f_tk_num, fill=ncol)
         lw_cell = text_w(draw, lbl_txt, f_tk_lbl)
         assert lw_cell <= (cx1 - cx0 - 9), f"Ticker label overflow: {lbl_txt} ({lw_cell})"
-        draw.text((px, tk_y0 + 24), lbl_txt, font=f_tk_lbl, fill=INK)
+        draw.text((px, tk_y0 + 20), lbl_txt, font=f_tk_lbl, fill=INK)
 
     # ------------------------------------------------------------------
     # 4. REGION PILLS ROW + UTC TIMELINE STRIP (y = 121 .. 158)
@@ -1195,19 +1195,19 @@ def generate_newspaper() -> Path:
     assert total_pills_w <= CONTENT_W, f"Region pills width {total_pills_w} > {CONTENT_W}"
     px = (WIDTH - total_pills_w) / 2
     for (label, col), pw in zip(REGION_PILLS, pill_widths):
-        draw_pill(img, draw, px, 120, label, f_pill, col, (255, 255, 255), pad_x=pill_pad_x, h=16, radius=8)
+        draw_pill(img, draw, px, 113, label, f_pill, col, (255, 255, 255), pad_x=pill_pad_x, h=15, radius=8)
         px += pw + pill_gap
 
     # UTC strip
-    utc_y0, utc_y1 = 140, 158
+    utc_y0, utc_y1 = 131, 146
     aa_round_rect(img, MX, utc_y0, CONTENT_W, utc_y1 - utc_y0, 3, UTC_BAR_BG)
     f_utc_b = fonts.get("bold", 8.4)
     f_utc_r = fonts.get("reg", 8.4)
     ux = MX + 8
     hdr = "SATURDAY IN UTC"
-    draw.text((ux, utc_y0 + 4), hdr, font=f_utc_b, fill=GOLD)
+    draw.text((ux, utc_y0 + 3), hdr, font=f_utc_b, fill=GOLD)
     ux += text_w(draw, hdr, f_utc_b) + 7
-    draw.line([(ux, utc_y0 + 3), (ux, utc_y1 - 3)], fill=(96, 110, 134), width=1)
+    draw.line([(ux, utc_y0 + 2), (ux, utc_y1 - 2)], fill=(96, 110, 134), width=1)
     ux += 7
 
     sep = "·"
@@ -1217,19 +1217,20 @@ def generate_newspaper() -> Path:
     assert step_gap >= 5, f"UTC bar too tight: gap={step_gap}"
     sw = text_w(draw, sep, f_utc_b)
     for i, (tz, ev) in enumerate(UTC_ITEMS):
-        draw.text((ux, utc_y0 + 4), tz, font=f_utc_b, fill=GOLD)
+        draw.text((ux, utc_y0 + 3), tz, font=f_utc_b, fill=GOLD)
         ux += text_w(draw, tz, f_utc_b) + 3
-        draw.text((ux, utc_y0 + 4), ev, font=f_utc_r, fill=CREAM_TEXT)
+        draw.text((ux, utc_y0 + 3), ev, font=f_utc_r, fill=CREAM_TEXT)
         ux += text_w(draw, ev, f_utc_r)
         if i < len(UTC_ITEMS) - 1:
-            draw.text((ux + (step_gap - sw) / 2, utc_y0 + 4), sep, font=f_utc_b, fill=(142, 156, 178))
+            draw.text((ux + (step_gap - sw) / 2, utc_y0 + 3), sep, font=f_utc_b, fill=(142, 156, 178))
             ux += step_gap
 
     # ------------------------------------------------------------------
-    # 5. HERO ROW (y = 162 .. 356, height = 194)
+    # 5. HERO ROW (y = 148 .. 404, height = 256) — v6: full-width tall
+    #    illustration on top, waffle + vote bar below, then headline.
     #    Hero Card 1 (600px, 60%) + Map Card (392px, ~40%)
     # ------------------------------------------------------------------
-    hero_y0, hero_y1 = 162, 356
+    hero_y0, hero_y1 = 148, 404
     hero_x0, hero_x1 = MX, MX + 600
     map_x0, map_x1 = hero_x1 + 8, WIDTH - MX  # 620 .. 1012 (392px)
 
@@ -1237,8 +1238,8 @@ def generate_newspaper() -> Path:
     aa_round_rect(img, map_x0, hero_y0, map_x1 - map_x0, hero_y1 - hero_y0, 5, CARD_BG, border_col=CARD_BORDER)
 
     hero_card = PICTURE_CARDS[0]
-    ill_x0, ill_y0 = hero_x0 + 6, hero_y0 + 6
-    ill_w, ill_total_h = 266, 182
+    ill_x0, ill_y0 = hero_x0 + 6, hero_y0 + 5
+    ill_w, ill_total_h = 588, 145
     banner_h = 21
     scene_h = ill_total_h - banner_h
     taipei_img = render_scene("taipei", ill_w, scene_h, fonts)
@@ -1249,65 +1250,47 @@ def generate_newspaper() -> Path:
     by0 = ill_y0 + scene_h
     draw.rectangle([ill_x0, by0, ill_x0 + ill_w, by0 + banner_h], fill=NAVY_DARK)
     draw.rectangle([ill_x0, by0, ill_x0 + 5, by0 + banner_h], fill=CRIMSON)
-    f_stat = fonts.get("bold", 11.5)
+    f_stat = fonts.get("bold", 12.5)
     stat_txt = "53.7% IN TAIPEI"
     stw = text_w(draw, stat_txt, f_stat)
     draw.text((ill_x0 + (ill_w - stw) / 2, by0 + 4), stat_txt, font=f_stat, fill=(255, 255, 255))
     draw.rectangle([ill_x0, ill_y0, ill_x0 + ill_w - 1, ill_y0 + ill_total_h - 1], outline=CARD_BORDER, width=1)
 
-    # Right editorial & election data visual column inside Hero Card
-    rx0 = ill_x0 + ill_w + 10  # 294
-    rx1 = hero_x1 - 8          # 604
-    rw = rx1 - rx0             # 310
-    cy = hero_y0 + 5
+    # Full-width editorial below the illustration: waffle + vote bar,
+    # then kicker + headline + deck + WHY IT MATTERS
+    rx0 = ill_x0  # 18
+    rx1 = hero_x1 - 8  # 604
+    rw = rx1 - rx0  # 586
+    cy = ill_y0 + ill_total_h + 2  # 300
 
-    f_hkick = fonts.get("bold", 8.8)
-    draw.text((rx0, cy), hero_card["kicker"], font=f_hkick, fill=hero_card["kicker_col"])
-    cy += 12
-
-    f_hhead = fonts.get("bold", 16.5)
-    h_lines = wrap_balanced(draw, hero_card["headline"], f_hhead, rw, prefer_two=True)
-    assert len(h_lines) <= 2, f"Hero headline wrapped to {len(h_lines)} lines"
-    for hl in h_lines:
-        draw.text((rx0, cy), hl, font=f_hhead, fill=INK)
-        cy += 17.5
-    cy = int(round(cy)) + 3
-
-    # Election Data Visual: Waffle of 22 squares in 2 rows of 11 + legend + vote-share bar
+    # Election Data Visual: label left, legend right on one line
     f_wlbl = fonts.get("bold", 8.2)
     draw.text((rx0, cy), "22 CITIES AND COUNTIES — UNOFFICIAL COUNT", font=f_wlbl, fill=NAVY_DARK)
-    cy += 11
-
-    # 22 squares in 2 rows of 11 (KMT 11 blue, Indep 1 grey, DPP 10 green)
-    sq_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
-    sq_w, sq_h, sq_gx, sq_gy = 15, 11, 4, 3
-    for idx_sq, scol in enumerate(sq_cols):
-        r_i = idx_sq // 11
-        c_i = idx_sq % 11
-        sx = rx0 + c_i * (sq_w + sq_gx)
-        sy = cy + r_i * (sq_h + sq_gy)
-        draw.rectangle([sx, sy, sx + sq_w, sy + sq_h], fill=scol)
-
-    cy += 2 * sq_h + sq_gy + 3
     f_wleg = fonts.get("bold", 8.4)
-    lx = rx0
-    for sq_c, leg_t, sep_after in [
-        (KMT_BLUE, "KMT 11", True),
-        (INDEP_GREY, "Indep. 1", True),
-        (DPP_GREEN, "DPP 10", False),
-    ]:
+    leg_items = [(KMT_BLUE, "KMT 11"), (INDEP_GREY, "Indep. 1"), (DPP_GREEN, "DPP 10")]
+    leg_w = sum(10 + text_w(draw, leg_t, f_wleg) for _, leg_t in leg_items)
+    leg_w += 2 * text_w(draw, " · ", f_wleg)
+    lx = rx1 - leg_w
+    for idx_l, (sq_c, leg_t) in enumerate(leg_items):
         draw.rectangle([lx, cy + 1, lx + 7, cy + 8], fill=sq_c)
         lx += 10
         draw.text((lx, cy), leg_t, font=f_wleg, fill=INK)
         lx += text_w(draw, leg_t, f_wleg)
-        if sep_after:
-            s_dot = " · "
-            draw.text((lx, cy), s_dot, font=f_wleg, fill=INK_MUTED)
-            lx += text_w(draw, s_dot, f_wleg)
-    cy += 12
+        if idx_l < len(leg_items) - 1:
+            draw.text((lx, cy), " · ", font=f_wleg, fill=INK_MUTED)
+            lx += text_w(draw, " · ", f_wleg)
+    cy += 10
+
+    # 22 squares in 1 row (KMT 11 blue, Indep 1 grey, DPP 10 green)
+    sq_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
+    sq_w, sq_h, sq_gx = 15, 11, 4
+    for idx_sq, scol in enumerate(sq_cols):
+        sx = rx0 + idx_sq * (sq_w + sq_gx)
+        draw.rectangle([sx, cy, sx + sq_w, cy + sq_h], fill=scol)
+    cy += sq_h + 2
 
     # Vote-share bar split 53.7% blue / 45.7% green
-    bar_h = 16
+    bar_h = 12
     w_kmt = int(round(rw * 0.537))
     w_dpp = int(round(rw * 0.457))
     w_rem = rw - w_kmt - w_dpp
@@ -1316,18 +1299,30 @@ def generate_newspaper() -> Path:
         draw.rectangle([rx0 + w_kmt, cy, rx0 + w_kmt + w_rem, cy + bar_h], fill=(208, 206, 200))
     draw.rectangle([rx0 + w_kmt + w_rem, cy, rx0 + rw, cy + bar_h], fill=DPP_GREEN)
     f_vbar = fonts.get("bold", 8.5)
-    draw.text((rx0 + 5, cy + 3), "Chiang, KMT: 53.7%", font=f_vbar, fill=(255, 255, 255))
+    draw.text((rx0 + 5, cy + 1), "Chiang, KMT: 53.7%", font=f_vbar, fill=(255, 255, 255))
     shen_txt = "Shen 45.7%"
-    draw.text((rx0 + rw - text_w(draw, shen_txt, f_vbar) - 5, cy + 3), shen_txt, font=f_vbar, fill=(255, 255, 255))
-    cy += bar_h + 5
+    draw.text((rx0 + rw - text_w(draw, shen_txt, f_vbar) - 5, cy + 1), shen_txt, font=f_vbar, fill=(255, 255, 255))
+    cy += bar_h + 3
 
-    # 2-line Deck
+    f_hkick = fonts.get("bold", 8.8)
+    draw.text((rx0, cy), hero_card["kicker"], font=f_hkick, fill=hero_card["kicker_col"])
+    cy += 10
+
+    f_hhead = fonts.get("bold", 18)
+    h_lines = wrap_balanced(draw, hero_card["headline"], f_hhead, rw, prefer_two=False)
+    assert len(h_lines) <= 2, f"Hero headline wrapped to {len(h_lines)} lines"
+    for hl in h_lines:
+        draw.text((rx0, cy), hl, font=f_hhead, fill=INK)
+        cy += 18
+    cy += 2
+
+    # Deck (1 line at full hero width)
     f_hdeck = fonts.get("reg", 8.8)
-    d_lines = wrap_balanced(draw, hero_card["deck"], f_hdeck, rw, prefer_two=True)
+    d_lines = wrap_balanced(draw, hero_card["deck"], f_hdeck, rw, prefer_two=False)
     assert len(d_lines) <= 2, f"Hero deck wrapped to {len(d_lines)} lines"
     for dl in d_lines:
         draw.text((rx0, cy), dl, font=f_hdeck, fill=INK_BODY)
-        cy += 11
+        cy += 10
     cy += 2
 
     # WHY IT MATTERS
@@ -1336,10 +1331,10 @@ def generate_newspaper() -> Path:
     wm = "WHY IT MATTERS  "
     draw.text((rx0, cy), wm, font=f_why_b, fill=CRIMSON)
     draw.text((rx0 + text_w(draw, wm, f_why_b), cy), hero_card["why"], font=f_why_r, fill=INK)
-    cy += 12
+    cy += 10
 
     # Footer: Reuters + CONFIRMED badge
-    foot_y = hero_y1 - 17
+    foot_y = hero_y1 - 15
     assert cy <= foot_y + 2, f"Hero content overflow: cy={cy} > foot_y={foot_y}"
     draw.line([(rx0, foot_y - 2), (rx1, foot_y - 2)], fill=RULE_LIGHT, width=1)
     f_src = fonts.get("bold", 8.5)
@@ -1371,7 +1366,7 @@ def generate_newspaper() -> Path:
     draw.text((mx1 - text_w(draw, msub, f_msub), hero_y0 + 6), msub, font=f_msub, fill=INK_MUTED)
     draw.line([(mx0, hero_y0 + 18), (mx1, hero_y0 + 18)], fill=RULE_LIGHT, width=1)
 
-    map_img_h = 136
+    map_img_h = 191
     map_img = render_world_map(mw, map_img_h, fonts)
     img.paste(map_img, (mx0, hero_y0 + 21))
 
@@ -1398,17 +1393,17 @@ def generate_newspaper() -> Path:
     assert leg_y + 10 <= hero_y1 - 1, f"Map legend overflow: leg_y={leg_y}"
 
     # ------------------------------------------------------------------
-    # 6. CARDS 2-13: 3 ROWS OF 4 (y = 362 .. 806)
+    # 6. CARDS 2-13: 3 ROWS OF 4 (y = 408 .. 875)
     # ------------------------------------------------------------------
-    grid_y0 = 362
+    grid_y0 = 408
     card_w = 244
-    card_h = 144
+    card_h = 153
     col_gap = 8
-    row_gap = 6
-    ill_strip_h = 51
+    row_gap = 4
+    ill_strip_h = 72
 
     f_ckick = fonts.get("bold", 8.2)
-    f_chead = fonts.get("bold", 12)
+    f_chead = fonts.get("bold", 13)
     f_cdeck = fonts.get("reg", 8.8)
     f_cwhy_b = fonts.get("bold", 8)
     f_cwhy_r = fonts.get("reg", 8.2)
@@ -1436,24 +1431,24 @@ def generate_newspaper() -> Path:
 
         # Kicker
         draw.text((tx0, ty), card["kicker"], font=f_ckick, fill=card["kicker_col"])
-        ty += 10.5
+        ty += 9
 
         # Bold headline (wrap, max 3 lines, balanced 2 lines)
         hl_lines = wrap_balanced(draw, card["headline"], f_chead, tw_max, prefer_two=True)
         assert len(hl_lines) <= 3, f"Card {card['num']} headline > 3 lines: {hl_lines}"
-        hl_step = 12.5 if len(hl_lines) <= 2 else 11
+        hl_step = 13 if len(hl_lines) <= 2 else 11
         for hl in hl_lines:
             draw.text((tx0, ty), hl, font=f_chead, fill=INK)
             ty += hl_step
-        ty += 2
+        ty += 1
 
         # 2-line deck (balanced)
         dk_lines = wrap_balanced(draw, card["deck"], f_cdeck, tw_max, prefer_two=True)
         assert len(dk_lines) <= 2, f"Card {card['num']} deck > 2 lines: {dk_lines}"
         for dl in dk_lines:
             draw.text((tx0, ty), dl, font=f_cdeck, fill=INK_BODY)
-            ty += 10.2
-        ty += 2
+            ty += 9.5
+        ty += 1
 
         # WHY IT MATTERS
         wm_lbl = "WHY IT MATTERS "
@@ -1461,10 +1456,10 @@ def generate_newspaper() -> Path:
         assert wm_w + text_w(draw, card["why"], f_cwhy_r) <= tw_max + 2, f"Card {card['num']} WHY overflow"
         draw.text((tx0, ty), wm_lbl, font=f_cwhy_b, fill=CRIMSON)
         draw.text((tx0 + wm_w, ty), card["why"], font=f_cwhy_r, fill=INK)
-        ty += 10.5
+        ty += 9.5
 
         # Card footer: Source + status badge
-        cfoot_y = cy1 - 15
+        cfoot_y = cy1 - 13
         assert ty <= cfoot_y + 2, f"Card {card['num']} vertical overflow: ty={ty}, cfoot_y={cfoot_y}"
         draw.line([(tx0, cfoot_y - 1), (tx1, cfoot_y - 1)], fill=RULE_LIGHT, width=1)
         draw.text((tx0, cfoot_y + 1.5), card["source"], font=f_csrc, fill=INK_MUTED)
@@ -1473,9 +1468,9 @@ def generate_newspaper() -> Path:
         draw_pill(img, draw, tx1 - bw, cfoot_y + 1, st, f_cbdg, STATUS_COLORS[st], (255, 255, 255), pad_x=5, h=12, radius=6)
 
     # ------------------------------------------------------------------
-    # 7. ALSO ON SATURDAY: 29 STORIES (#14-42), 3 COLUMNS (y = 810 .. 951)
+    # 7. ALSO ON SATURDAY: 29 STORIES (#14-42), 4 COLUMNS (y = 879 .. ~971)
     # ------------------------------------------------------------------
-    also_y0 = 810
+    also_y0 = grid_y0 + 3 * card_h + 2 * row_gap + 4
     f_ahdr = fonts.get("bold", 9.5)
     draw.text(
         (MX, also_y0),
@@ -1483,29 +1478,29 @@ def generate_newspaper() -> Path:
         font=f_ahdr,
         fill=NAVY_DARK,
     )
-    draw.line([(MX, also_y0 + 13), (WIDTH - MX, also_y0 + 13)], fill=RULE_DARK, width=1)
+    draw.line([(MX, also_y0 + 12), (WIDTH - MX, also_y0 + 12)], fill=RULE_DARK, width=1)
 
-    also_cols = [ALSO_STORIES[0:10], ALSO_STORIES[10:20], ALSO_STORIES[20:29]]
-    acol_w = 324
-    acol_gap = 14
-    row_pitch = 12.5
-    list_y0 = also_y0 + 16
+    also_cols = [ALSO_STORIES[0:8], ALSO_STORIES[8:16], ALSO_STORIES[16:24], ALSO_STORIES[24:29]]
+    acol_w = 241
+    acol_gap = 12
+    row_pitch = 10
+    list_y0 = also_y0 + 12
 
     f_anum = fonts.get("bold", 7.8)
-    f_aplace = fonts.get("bold", 8.5)
-    f_ahead = fonts.get("reg", 8.5)
-    f_asrc = fonts.get("reg", 8)
+    f_aplace = fonts.get("bold", 8.2)
+    f_ahead = fonts.get("reg", 8.2)
+    f_asrc = fonts.get("reg", 7.8)
 
     for c_idx, col_items in enumerate(also_cols):
         ax0 = MX + c_idx * (acol_w + acol_gap)
         ax1 = ax0 + acol_w
         if c_idx > 0:
             vx = ax0 - acol_gap // 2
-            draw.line([(vx, list_y0), (vx, list_y0 + 10 * row_pitch - 2)], fill=RULE_LIGHT, width=1)
+            draw.line([(vx, list_y0), (vx, list_y0 + 8 * row_pitch - 2)], fill=RULE_LIGHT, width=1)
 
         for r_idx, (num, place, hl, src, ncol) in enumerate(col_items):
             ry = int(round(list_y0 + r_idx * row_pitch))
-            chip_w = 17
+            chip_w = 16
             chip_h = 10
             aa_round_rect(img, ax0, ry + 1, chip_w, chip_h, 5, ncol)
             ns = str(num)
@@ -1527,25 +1522,21 @@ def generate_newspaper() -> Path:
             assert tx + text_w(draw, s_str, f_asrc) <= ax1 + 2, f"ALSO #{num} overflow in column {c_idx + 1}"
             draw.text((tx, ry + 1), s_str, font=f_asrc, fill=INK_MUTED)
 
-            if r_idx < len(col_items) - 1:
-                ly = int(round(list_y0 + (r_idx + 1) * row_pitch)) - 1
-                draw.line([(ax0, ly), (ax1, ly)], fill=RULE_LIGHT, width=1)
-
     # ------------------------------------------------------------------
-    # 8. DATE CHECK STRIP (y = 954 .. 990)
+    # 8. DATE CHECK STRIP (2 lines max)
     # ------------------------------------------------------------------
-    dc_y0, dc_y1 = 954, 990
+    dc_y0, dc_y1 = list_y0 + 8 * row_pitch + 3, list_y0 + 8 * row_pitch + 28
     aa_round_rect(img, MX, dc_y0, CONTENT_W, dc_y1 - dc_y0, 3, STRIP_BG, border_col=RULE_DARK)
     f_dc_bdg = fonts.get("bold", 8)
     f_dc_b = fonts.get("bold", 8.4)
     f_dc_r = fonts.get("reg", 8.4)
 
-    bdg_pw = draw_pill(img, draw, MX + 6, dc_y0 + 5, "DATE CHECK", f_dc_bdg, CRIMSON, (255, 255, 255), pad_x=6, h=13, radius=3)
+    bdg_pw = draw_pill(img, draw, MX + 6, dc_y0 + 4, "DATE CHECK", f_dc_bdg, CRIMSON, (255, 255, 255), pad_x=6, h=12, radius=3)
 
     lead_bold_words = set(range(14))
     words = DATE_CHECK_TEXT.split(" ")
     dx = MX + 6 + bdg_pw + 7
-    dy = dc_y0 + 6
+    dy = dc_y0 + 3
     max_dx = WIDTH - MX - 6
     line_num = 1
     for wi, w_tok in enumerate(words):
@@ -1565,15 +1556,15 @@ def generate_newspaper() -> Path:
         if dx + text_w(draw, w_tok, fn) > max_dx:
             line_num += 1
             dx = MX + 6
-            dy += 12.5
+            dy += 11.5
         draw.text((dx, dy), w_tok, font=fn, fill=col)
         dx += pw_tok
     assert line_num <= 2 and dy + 10 <= dc_y1, f"DATE CHECK overflow: lines={line_num}, dy={dy}"
 
     # ------------------------------------------------------------------
-    # 9. HOW SURE LEGEND + DISCLOSURE + SOURCES FOOTNOTE (y = 993 .. 1022)
+    # 9. HOW SURE LEGEND + DISCLOSURE + SOURCES FOOTNOTE
     # ------------------------------------------------------------------
-    hs_y = 994
+    hs_y = dc_y1 + 2
     f_hs_b = fonts.get("bold", 8)
     f_hs_r = fonts.get("reg", 8)
     f_hs_i = fonts.get("italic", 8.2)
@@ -1600,7 +1591,7 @@ def generate_newspaper() -> Path:
     f_foot = fonts.get("reg", 8.2)
     fw = text_w(draw, SOURCES_FOOTNOTE, f_foot)
     assert fw <= CONTENT_W, f"Sources footnote width {fw} > {CONTENT_W}"
-    draw.text(((WIDTH - fw) / 2, 1009), SOURCES_FOOTNOTE, font=f_foot, fill=INK_MUTED)
+    draw.text(((WIDTH - fw) / 2, hs_y + 12), SOURCES_FOOTNOTE, font=f_foot, fill=INK_MUTED)
 
     out_path = Path(__file__).resolve().parent / "entry.png"
     img.save(out_path, format="PNG", optimize=True, compress_level=9)
