@@ -4,7 +4,7 @@
 [![Rank](https://make.fun/badge/news-image-20261128/saiyanmuse996/news-image-20261128/rank.svg)](https://make.fun/bounty/news-image-20261128)
 [![Reward](https://make.fun/badge/news-image-20261128/saiyanmuse996/news-image-20261128/reward.svg)](https://make.fun/bounty/news-image-20261128)
 
-Pure-Python generator that renders a deterministic 1024x1024 newspaper front page summarising world news from Saturday, 28 November 2026 using only the Python standard library, a custom 5x7 bitmap font scaled at 1x/2x/3x/6x, metric-driven word wrapping, and a scratch-built PNG encoder.
+Pure-Python generator that renders a deterministic 1024x1024 newspaper front page summarising 40 dated, sourced stories from Saturday, 28 November 2026 across 11 sections, complete with a 12-location world map, 13 vector-drawn pictogram scenes, a date-check strip, and an 8-figure numbers strip using only the Python standard library, a custom 5x7 bitmap font, and a scratch-built PNG encoder.
 
 ## Run it
 
