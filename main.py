@@ -1200,7 +1200,7 @@ class Canvas:
 
 
 # =============================================================================
-# STRUCTURED STORY DATA (40 stories across 11 labelled sections)
+# STRUCTURED STORY DATA (42 stories across 11 labelled sections)
 # =============================================================================
 
 HERO_SECTION_TITLE = "LEAD STORIES"
@@ -1212,7 +1212,7 @@ HERO_STORIES = [
         "source": "[AP]",
         "headline": "US HALTS IRAN SHIP",
         "deck": (
-            "US forces disabled a Palau-flagged ship in Gulf of Oman "
+            "US forces disabled a Palau-flagged ship in the Gulf of Oman "
             "over Iran's port blockade; Iran vowed to resist."
         ),
     },
@@ -1258,7 +1258,7 @@ COLUMN_SECTIONS = [
                     "ISRAEL POLITICS",
                     "[Reuters]",
                     "Netanyahu Unity PM Offer",
-                    "Offered Gadi Eisenkot rotation to serve first as unity PM.",
+                    "Offered Gadi Eisenkot a rotation to serve first as unity PM.",
                 ),
                 (
                     RED,
@@ -1269,10 +1269,17 @@ COLUMN_SECTIONS = [
                 ),
                 (
                     BLUE,
-                    "IRAN DIPLOMACY",
+                    "KUWAIT-IRAN - DRONE ATTACK ROW",
+                    "[NDTV]",
+                    "Kuwait Summons Iran Envoy",
+                    "Kuwait summoned Iran's envoy after a drone attack killed 2.",
+                ),
+                (
+                    RED,
+                    "IRAQ-IRAN - TEHRAN TALKS",
                     "[Open Chronicle]",
-                    "Kuwait & Iraq Iran Talks",
-                    "Kuwait summoned envoy on 2 dead; Iran urged Iraq defy US.",
+                    "Iraq Envoy in Tehran",
+                    "Iraq's adviser in Tehran; Iran urged Baghdad to resist US.",
                 ),
             ],
         },
@@ -1320,7 +1327,7 @@ COLUMN_SECTIONS = [
                     "TIRANA & TBILISI",
                     "[Open Chronicle]",
                     "Albania & Georgia Protests",
-                    "Tirana crowds urged PM Rama quit; Georgia rallies went on.",
+                    "Tirana crowds urged PM Rama to quit; Georgia rallies went on.",
                 ),
             ],
         },
@@ -1333,14 +1340,14 @@ COLUMN_SECTIONS = [
                     "TAIWAN VOTE",
                     "[Reuters]",
                     "KMT Holds Taipei in Poll",
-                    "Kuomintang kept Taipei as China sent warplanes round island.",
+                    "KMT kept Taipei as China sent warplanes around the island.",
                 ),
                 (
                     RED,
                     "AUSTRALIA",
                     "[ABC]",
                     "Coalition Wins Victoria",
-                    "Ended 12 yrs Labor; Jess Wilson 1st woman elected premier.",
+                    "Ended 12 yrs of Labor; Jess Wilson 1st woman elected premier.",
                 ),
                 (
                     BLUE,
@@ -1361,7 +1368,7 @@ COLUMN_SECTIONS = [
                     "KUNAR & MYANMAR",
                     "[AP]",
                     "School Blast & Junta Raids",
-                    "Kunar blast killed 7, hurt 97; Myanmar civilian raids cited.",
+                    "Kunar blast killed 7, injured 97; Myanmar civilian raids cited.",
                 ),
             ],
         },
@@ -1395,10 +1402,17 @@ COLUMN_SECTIONS = [
                 ),
                 (
                     RED,
-                    "MEXICO & UN",
+                    "MEXICO-US - CROSS-BORDER SECURITY",
                     "[Open Chronicle]",
-                    "Cartel Push & UN Envoy",
-                    "US-Mexico fight cartels; Albanese in Mexico post-Costa Rica.",
+                    "Cartel Push Joint",
+                    "Mexico and the US wage a joint fight against cartels.",
+                ),
+                (
+                    BLUE,
+                    "UN - RAPPORTEUR",
+                    "[Open Chronicle]",
+                    "UN Envoy in Mexico",
+                    "UN expert Albanese in Mexico after Costa Rica denied entry.",
                 ),
             ],
         },
@@ -1474,7 +1488,7 @@ COLUMN_SECTIONS = [
                     BLUE,
                     "OPENAI V APPLE",
                     "[Reuters]",
-                    "OpenAI Counterclaims Apple",
+                    "OpenAI Counterclaim vs Apple",
                     "Alleged Apple pushed suppliers & misused confidential info.",
                 ),
                 (
@@ -1489,7 +1503,7 @@ COLUMN_SECTIONS = [
                     "DATA BREACHES",
                     "[Reuters]",
                     "Todoist 6% & 1Password",
-                    "Todoist 6% records exposed; 1Password vaults stayed safe.",
+                    "6% of Todoist users exposed; 1Password vaults stayed safe.",
                 ),
                 (
                     BLUE,
@@ -1536,7 +1550,7 @@ COLUMN_SECTIONS = [
                     "FOOTBALL & RUGBY",
                     "[AP]",
                     "Brentford & NZ Rugby Win",
-                    "NZ beat England; Brentford top Man U; Rangers, Bayern late.",
+                    "NZ beat England, Man U lost; Rangers won late, Bayern drew.",
                 ),
             ],
         },
@@ -1556,7 +1570,7 @@ COLUMN_SECTIONS = [
                     "CORP & AUTO",
                     "[Open Chronicle]",
                     "JT-Imperial & VW Tax Row",
-                    "JT-Imperial bid talk; VW India tax row clouds auto spend.",
+                    "JT-Imperial bid talk; VW India tax row clouds auto investment.",
                 ),
                 (
                     BLUE,
@@ -1911,7 +1925,7 @@ def render_front_page() -> Canvas:
     )
 
     c.draw_text_box(
-        "40 STORIES - 11 REGIONS - SOURCES ON EVERY STORY - SATURDAY 28 NOVEMBER 2026",
+        "42 STORIES - 11 REGIONS - SOURCES ON EVERY STORY - SATURDAY 28 NOVEMBER 2026",
         (margin_x, 61, content_w, 8),
         scale=1,
         color=INK,
@@ -1926,7 +1940,7 @@ def render_front_page() -> Canvas:
     c.stroke_rect(margin_x, 75, content_w, 13, INK, 1)
     c.fill_rect(margin_x, 75, 6, 13, RED)
     c.draw_text_box(
-        "DATE CHECK: Saturday 28 Nov 2026 - masthead date matches AP, Reuters and ITLOS datelines. 40 stories filed 28 Nov.",
+        "DATE CHECK: Saturday 28 Nov 2026 - masthead date matches AP, Reuters and ITLOS datelines. 42 stories filed 28 Nov.",
         (margin_x + 10, 78, content_w - 16, 8),
         scale=1,
         color=INK,
@@ -2022,7 +2036,7 @@ def render_front_page() -> Canvas:
     grid_bottom = 858
     map_x = margin_x + col_w + col_gutter
     map_w = 2 * col_w + col_gutter  # 669 px
-    map_h = 152
+    map_h = 142
     _draw_world_map(c, map_x, grid_top, map_w, map_h)
 
     # Vertical column dividers
@@ -2032,8 +2046,8 @@ def render_front_page() -> Canvas:
     c.vline(v2_x, grid_top + map_h + 4, grid_bottom - (grid_top + map_h + 4), INK, 1)
 
     col_starts = [grid_top, grid_top + map_h + 6, grid_top + map_h + 6]
-    col_story_steps = [40, 40, 38]
-    col_sec_gaps = [5, 5, 4]
+    col_story_steps = [38, 38, 39]
+    col_sec_gaps = [4, 4, 5]
 
     for col_idx, sections in enumerate(COLUMN_SECTIONS):
         sx = margin_x + col_idx * (col_w + col_gutter)
@@ -2043,9 +2057,9 @@ def render_front_page() -> Canvas:
 
         for s_idx, sec in enumerate(sections):
             # Section header bar (scale 2x title)
-            c.fill_rect(sx, cy, 6, 18, sec["accent"])
-            c.fill_rect(sx + 6, cy, col_w - 6, 18, STRIP_BG)
-            c.hline(sx, cy + 18, col_w, INK, 1)
+            c.fill_rect(sx, cy, 6, 17, sec["accent"])
+            c.fill_rect(sx + 6, cy, col_w - 6, 17, STRIP_BG)
+            c.hline(sx, cy + 17, col_w, INK, 1)
             c.draw_text_box(
                 sec["title"],
                 (sx + 10, cy + 2, col_w - 14, 15),
@@ -2056,7 +2070,7 @@ def render_front_page() -> Canvas:
                 label=f"col[{col_idx}].sec[{s_idx}].title",
             )
             c.section_count += 1
-            cy += 21
+            cy += 19
 
             stories = sec["stories"]
             for st_idx, (k_col, kicker, source, headline, deck) in enumerate(stories):
@@ -2190,8 +2204,8 @@ def render_front_page() -> Canvas:
     )
     c.hline(margin_x, 1019, content_w, INK, 1)
 
-    if c.story_count != 40:
-        raise AssertionError(f"Expected 40 stories, rendered {c.story_count}")
+    if c.story_count != 42:
+        raise AssertionError(f"Expected 42 stories, rendered {c.story_count}")
     if c.section_count != 11:
         raise AssertionError(f"Expected 11 sections, rendered {c.section_count}")
     if c.scene_count < 10:
