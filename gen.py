@@ -1136,6 +1136,68 @@ def draw_scene_overlays(
     draw_pill(canvas, draw, tx, pill_y, tag, f_chip, tag_col, (255, 255, 255), pad_x=6, h=pill_h, radius=7, border_col=(255, 255, 255))
 
 
+def fit_text(draw, fonts, style, text, max_w, sizes, max_lines, prefer_two=False):
+    """Pick the largest size from `sizes` whose wrapped text fits within `max_lines`.
+
+    Falls back to the smallest size when nothing fits; the caller asserts the
+    final line count, so a fallback still fails loudly instead of overflowing.
+    """
+    for size in sizes:
+        font = fonts.get(style, size)
+        lines = wrap_balanced(draw, text, font, max_w, prefer_two=prefer_two)
+        if len(lines) <= max_lines:
+            return size, font, lines
+    font = fonts.get(style, sizes[-1])
+    return sizes[-1], font, wrap_balanced(draw, text, font, max_w, prefer_two=prefer_two)
+
+
+def draw_waffle_grid(draw, x0, y, width, colors, cols, cell_h, gap_x, gap_y):
+    """Draw a waffle grid: `colors` laid left-to-right, top-to-bottom, `cols` per row.
+
+    Returns the total height the grid occupies, so the caller can advance past it.
+    """
+    rows = (len(colors) + cols - 1) // cols
+    cell_w = (width - (cols - 1) * gap_x) / cols
+    for i, col in enumerate(colors):
+        r, c = divmod(i, cols)
+        sx = int(round(x0 + c * (cell_w + gap_x)))
+        sx2 = int(round(x0 + c * (cell_w + gap_x) + cell_w)) - 1
+        sy = y + r * (cell_h + gap_y)
+        draw.rectangle([sx, sy, sx2, sy + cell_h - 1], fill=col)
+    return rows * cell_h + (rows - 1) * gap_y
+
+
+def pick_card_sizes(draw, fonts, text_w_max):
+    """Choose the card type sizes: the biggest that fits every card's text.
+
+    Headline must fit in 2 lines, deck in 2 lines, WHY IT MATTERS on one line,
+    for all 12 picture cards. Returns (head_size, deck_size, why_bold, why_reg).
+    """
+    head_size = 13
+    for size in (15, 14.5, 14, 13.5, 13):
+        f = fonts.get("bold", size)
+        if all(len(wrap_balanced(draw, c["headline"], f, text_w_max, prefer_two=True)) <= 2
+               for c in PICTURE_CARDS[1:]):
+            head_size = size
+            break
+    deck_size = 8.8
+    for size in (10, 9.6, 9.2, 8.8):
+        f = fonts.get("reg", size)
+        if all(len(wrap_balanced(draw, c["deck"], f, text_w_max, prefer_two=True)) <= 2
+               for c in PICTURE_CARDS[1:]):
+            deck_size = size
+            break
+    why_b, why_r = 8, 8.2
+    for b, r in ((8.8, 9.0), (8.5, 8.7), (8.2, 8.4), (8, 8.2)):
+        fb = fonts.get("bold", b)
+        fr = fonts.get("reg", r)
+        lead_w = text_w(draw, "WHY IT MATTERS ", fb)
+        if all(lead_w + text_w(draw, c["why"], fr) <= text_w_max for c in PICTURE_CARDS[1:]):
+            why_b, why_r = b, r
+            break
+    return head_size, deck_size, why_b, why_r
+
+
 def generate_newspaper() -> Path:
     fonts = FontBank()
     img = Image.new("RGB", (WIDTH, HEIGHT), PAPER)
@@ -1237,111 +1299,96 @@ def generate_newspaper() -> Path:
     aa_round_rect(img, hero_x0, hero_y0, hero_x1 - hero_x0, hero_y1 - hero_y0, 5, CARD_BG, border_col=CARD_BORDER)
     aa_round_rect(img, map_x0, hero_y0, map_x1 - map_x0, hero_y1 - hero_y0, 5, CARD_BG, border_col=CARD_BORDER)
 
+    # Hero picture: Taipei scene across the top (125px tall, stat banner included).
     hero_card = PICTURE_CARDS[0]
-    ill_x0, ill_y0 = hero_x0 + 6, hero_y0 + 5
-    ill_w, ill_total_h = 588, 125
-    banner_h = 21
-    scene_h = ill_total_h - banner_h
-    taipei_img = render_scene("taipei", ill_w, scene_h, fonts)
-    img.paste(taipei_img, (ill_x0, ill_y0))
-    draw_scene_overlays(img, draw, ill_x0, ill_y0, ill_w, 1, hero_card["loc"], hero_card["tag"], fonts)
+    pic_x, pic_y = hero_x0 + 6, hero_y0 + 5
+    pic_w, pic_h = 588, 125
+    stat_h = 21
+    taipei_img = render_scene("taipei", pic_w, pic_h - stat_h, fonts)
+    img.paste(taipei_img, (pic_x, pic_y))
+    draw_scene_overlays(img, draw, pic_x, pic_y, pic_w, 1, hero_card["loc"], hero_card["tag"], fonts)
 
-    # Stat banner "53.7% IN TAIPEI" across bottom edge of illustration
-    by0 = ill_y0 + scene_h
-    draw.rectangle([ill_x0, by0, ill_x0 + ill_w, by0 + banner_h], fill=NAVY_DARK)
-    draw.rectangle([ill_x0, by0, ill_x0 + 5, by0 + banner_h], fill=CRIMSON)
+    # Navy stat banner pinned to the bottom edge of the picture.
+    banner_y = pic_y + (pic_h - stat_h)
+    draw.rectangle([pic_x, banner_y, pic_x + pic_w, banner_y + stat_h], fill=NAVY_DARK)
+    draw.rectangle([pic_x, banner_y, pic_x + 5, banner_y + stat_h], fill=CRIMSON)
     f_stat = fonts.get("bold", 12.5)
     stat_txt = "53.7% IN TAIPEI"
-    stw = text_w(draw, stat_txt, f_stat)
-    draw.text((ill_x0 + (ill_w - stw) / 2, by0 + 4), stat_txt, font=f_stat, fill=(255, 255, 255))
-    draw.rectangle([ill_x0, ill_y0, ill_x0 + ill_w - 1, ill_y0 + ill_total_h - 1], outline=CARD_BORDER, width=1)
+    stat_w = text_w(draw, stat_txt, f_stat)
+    draw.text((pic_x + (pic_w - stat_w) / 2, banner_y + 4), stat_txt, font=f_stat, fill=(255, 255, 255))
+    draw.rectangle([pic_x, pic_y, pic_x + pic_w - 1, pic_y + pic_h - 1], outline=CARD_BORDER, width=1)
 
-    # Full-width editorial below the illustration: waffle + vote bar,
-    # then kicker + headline + deck + WHY IT MATTERS
-    rx0 = ill_x0  # 18
+    # Full-width editorial under the picture: waffle grid + vote-share bar,
+    # then kicker, headline, deck, WHY IT MATTERS.
+    rx0 = pic_x  # 18
     rx1 = hero_x1 - 8  # 604
     rw = rx1 - rx0  # 586
-    cy = ill_y0 + ill_total_h + 2  # 300
+    cy = pic_y + pic_h + 2  # 300
 
-    # Election Data Visual: label left, legend right on one line
+    # Election data visual: label on the left, colour key on the right.
     f_wlbl = fonts.get("bold", 8.2)
     draw.text((rx0, cy), "22 CITIES AND COUNTIES — UNOFFICIAL COUNT", font=f_wlbl, fill=NAVY_DARK)
     f_wleg = fonts.get("bold", 8.4)
-    leg_items = [(KMT_BLUE, "KMT 11"), (INDEP_GREY, "Indep. 1"), (DPP_GREEN, "DPP 10")]
-    leg_w = sum(10 + text_w(draw, leg_t, f_wleg) for _, leg_t in leg_items)
-    leg_w += 2 * text_w(draw, " · ", f_wleg)
-    lx = rx1 - leg_w
-    for idx_l, (sq_c, leg_t) in enumerate(leg_items):
-        draw.rectangle([lx, cy + 1, lx + 7, cy + 8], fill=sq_c)
-        lx += 10
-        draw.text((lx, cy), leg_t, font=f_wleg, fill=INK)
-        lx += text_w(draw, leg_t, f_wleg)
-        if idx_l < len(leg_items) - 1:
-            draw.text((lx, cy), " · ", font=f_wleg, fill=INK_MUTED)
-            lx += text_w(draw, " · ", f_wleg)
+    key_items = [(KMT_BLUE, "KMT 11"), (INDEP_GREY, "Indep. 1"), (DPP_GREEN, "DPP 10")]
+    key_w = sum(10 + text_w(draw, key_t, f_wleg) for _, key_t in key_items)
+    key_w += 2 * text_w(draw, " · ", f_wleg)
+    kx = rx1 - key_w
+    for ki, (sq_c, key_t) in enumerate(key_items):
+        draw.rectangle([kx, cy + 1, kx + 7, cy + 8], fill=sq_c)
+        kx += 10
+        draw.text((kx, cy), key_t, font=f_wleg, fill=INK)
+        kx += text_w(draw, key_t, f_wleg)
+        if ki < len(key_items) - 1:
+            draw.text((kx, cy), " · ", font=f_wleg, fill=INK_MUTED)
+            kx += text_w(draw, " · ", f_wleg)
     cy += 10
 
-    # 22 squares as a 2-row x 11-col waffle grid (KMT 11 blue, Indep 1 grey, DPP 10 green)
-    sq_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
-    wf_cols, wf_gx, wf_gy, sq_h = 11, 4, 2, 9
-    wf_cw = (rw - (wf_cols - 1) * wf_gx) / wf_cols
-    for idx_sq, scol in enumerate(sq_cols):
-        wf_r, wf_c = divmod(idx_sq, wf_cols)
-        sx = int(round(rx0 + wf_c * (wf_cw + wf_gx)))
-        sx2 = int(round(rx0 + wf_c * (wf_cw + wf_gx) + wf_cw)) - 1
-        sy = cy + wf_r * (sq_h + wf_gy)
-        draw.rectangle([sx, sy, sx2, sy + sq_h - 1], fill=scol)
-    cy += 2 * sq_h + wf_gy + 2
+    # Waffle: 22 seats as a 2-row x 11-col grid (KMT 11 blue, Indep. 1 grey, DPP 10 green).
+    seat_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
+    waffle_h = draw_waffle_grid(draw, rx0, cy, rw, seat_cols, 11, 9, 4, 2)
+    cy += waffle_h + 2
 
-    # Vote-share bar split 53.7% blue / 45.7% green
+    # Vote-share bar: 53.7% KMT blue / 45.7% DPP green, the rest neutral.
     bar_h = 12
-    w_kmt = int(round(rw * 0.537))
-    w_dpp = int(round(rw * 0.457))
-    w_rem = rw - w_kmt - w_dpp
-    draw.rectangle([rx0, cy, rx0 + w_kmt, cy + bar_h], fill=KMT_BLUE)
-    if w_rem > 0:
-        draw.rectangle([rx0 + w_kmt, cy, rx0 + w_kmt + w_rem, cy + bar_h], fill=(208, 206, 200))
-    draw.rectangle([rx0 + w_kmt + w_rem, cy, rx0 + rw, cy + bar_h], fill=DPP_GREEN)
+    kmt_w = int(round(rw * 0.537))
+    dpp_w = int(round(rw * 0.457))
+    mid_w = rw - kmt_w - dpp_w
+    draw.rectangle([rx0, cy, rx0 + kmt_w, cy + bar_h], fill=KMT_BLUE)
+    if mid_w > 0:
+        draw.rectangle([rx0 + kmt_w, cy, rx0 + kmt_w + mid_w, cy + bar_h], fill=(208, 206, 200))
+    draw.rectangle([rx0 + kmt_w + mid_w, cy, rx0 + rw, cy + bar_h], fill=DPP_GREEN)
     f_vbar = fonts.get("bold", 8.5)
     draw.text((rx0 + 5, cy + 1), "Chiang, KMT: 53.7%", font=f_vbar, fill=(255, 255, 255))
     shen_txt = "Shen 45.7%"
     draw.text((rx0 + rw - text_w(draw, shen_txt, f_vbar) - 5, cy + 1), shen_txt, font=f_vbar, fill=(255, 255, 255))
     cy += bar_h + 3
 
+    # Kicker above the headline.
     f_hkick = fonts.get("bold", 8.8)
     draw.text((rx0, cy), hero_card["kicker"], font=f_hkick, fill=hero_card["kicker_col"])
     cy += 10
 
-    h_size = 18
-    for _sz in (23, 22, 21, 20, 19, 18):
-        _f = fonts.get("bold", _sz)
-        if len(wrap_balanced(draw, hero_card["headline"], _f, rw, prefer_two=False)) <= 1:
-            h_size = _sz
-            break
-    f_hhead = fonts.get("bold", h_size)
-    h_lines = wrap_balanced(draw, hero_card["headline"], f_hhead, rw, prefer_two=False)
+    # Headline: largest size that still fits on a single line (23pt ceiling).
+    h_size, f_hhead, h_lines = fit_text(
+        draw, fonts, "bold", hero_card["headline"], rw, (23, 22, 21, 20, 19, 18), 1
+    )
     assert len(h_lines) <= 2, f"Hero headline wrapped to {len(h_lines)} lines"
     for hl in h_lines:
         draw.text((rx0, cy), hl, font=f_hhead, fill=INK)
         cy += h_size
     cy += 3
 
-    # Deck (1 line at full hero width)
-    hd_size = 8.8
-    for _sz in (10, 9.6, 9.2, 8.8):
-        _f = fonts.get("reg", _sz)
-        if len(wrap_balanced(draw, hero_card["deck"], _f, rw, prefer_two=False)) <= 2:
-            hd_size = _sz
-            break
-    f_hdeck = fonts.get("reg", hd_size)
-    d_lines = wrap_balanced(draw, hero_card["deck"], f_hdeck, rw, prefer_two=False)
+    # Deck: largest size that fits in two lines across the full hero width (10pt ceiling).
+    hd_size, f_hdeck, d_lines = fit_text(
+        draw, fonts, "reg", hero_card["deck"], rw, (10, 9.6, 9.2, 8.8), 2
+    )
     assert len(d_lines) <= 2, f"Hero deck wrapped to {len(d_lines)} lines"
     for dl in d_lines:
         draw.text((rx0, cy), dl, font=f_hdeck, fill=INK_BODY)
         cy += 11
     cy += 2
 
-    # WHY IT MATTERS
+    # WHY IT MATTERS, one line.
     f_why_b = fonts.get("bold", 8.2)
     f_why_r = fonts.get("reg", 8.5)
     wm = "WHY IT MATTERS  "
@@ -1349,7 +1396,7 @@ def generate_newspaper() -> Path:
     draw.text((rx0 + text_w(draw, wm, f_why_b), cy), hero_card["why"], font=f_why_r, fill=INK)
     cy += 10
 
-    # Footer: Reuters + CONFIRMED badge
+    # Footer: source on the left, status badge on the right.
     foot_y = hero_y1 - 15
     assert cy <= foot_y + 2, f"Hero content overflow: cy={cy} > foot_y={foot_y}"
     draw.line([(rx0, foot_y - 2), (rx1, foot_y - 2)], fill=RULE_LIGHT, width=1)
@@ -1418,30 +1465,9 @@ def generate_newspaper() -> Path:
     row_gap = 4
     ill_strip_h = 56
 
+    # Card type sizes, picked once so every card uses the same ladder.
     f_ckick = fonts.get("bold", 8.2)
-    _tw_max = card_w - 14
-    ch_size = 13
-    for _sz in (15, 14.5, 14, 13.5, 13):
-        _f = fonts.get("bold", _sz)
-        if all(len(wrap_balanced(draw, _c["headline"], _f, _tw_max, prefer_two=True)) <= 2
-               for _c in PICTURE_CARDS[1:]):
-            ch_size = _sz
-            break
-    cd_size = 8.8
-    for _sz in (10, 9.6, 9.2, 8.8):
-        _f = fonts.get("reg", _sz)
-        if all(len(wrap_balanced(draw, _c["deck"], _f, _tw_max, prefer_two=True)) <= 2
-               for _c in PICTURE_CARDS[1:]):
-            cd_size = _sz
-            break
-    cw_b, cw_r = 8, 8.2
-    for _b, _r in ((8.8, 9.0), (8.5, 8.7), (8.2, 8.4), (8, 8.2)):
-        _fb = fonts.get("bold", _b)
-        _fr = fonts.get("reg", _r)
-        _wl = text_w(draw, "WHY IT MATTERS ", _fb)
-        if all(_wl + text_w(draw, _c["why"], _fr) <= _tw_max for _c in PICTURE_CARDS[1:]):
-            cw_b, cw_r = _b, _r
-            break
+    ch_size, cd_size, cw_b, cw_r = pick_card_sizes(draw, fonts, card_w - 14)
     chead_step = int(ch_size) + 1
     cdeck_step = cd_size + 1.2
     cwhy_step = cw_r + 1.5
@@ -1452,62 +1478,62 @@ def generate_newspaper() -> Path:
     f_csrc = fonts.get("bold", 8.2)
     f_cbdg = fonts.get("bold", 7.8)
 
-    for idx, card in enumerate(PICTURE_CARDS[1:]):
-        r = idx // 4
-        c = idx % 4
-        cx0 = MX + c * (card_w + col_gap)
-        cy0 = grid_y0 + r * (card_h + row_gap)
-        cx1 = cx0 + card_w
-        cy1 = cy0 + card_h
+    for pos, card in enumerate(PICTURE_CARDS[1:]):
+        row, col = divmod(pos, 4)
+        x0 = MX + col * (card_w + col_gap)
+        y0 = grid_y0 + row * (card_h + row_gap)
+        x1 = x0 + card_w
+        y1 = y0 + card_h
 
-        aa_round_rect(img, cx0, cy0, card_w, card_h, 5, CARD_BG, border_col=CARD_BORDER)
+        # Card shell + illustration strip across the top.
+        aa_round_rect(img, x0, y0, card_w, card_h, 5, CARD_BG, border_col=CARD_BORDER)
         scene_im = render_scene(card["scene"], card_w - 2, ill_strip_h, fonts)
-        paste_rounded_top(img, scene_im, cx0 + 1, cy0 + 1, radius=4)
-        draw.line([(cx0, cy0 + ill_strip_h + 1), (cx1, cy0 + ill_strip_h + 1)], fill=CARD_BORDER, width=1)
-        draw_scene_overlays(img, draw, cx0 + 1, cy0 + 1, card_w - 2, card["num"], card["loc"], card["tag"], fonts)
+        paste_rounded_top(img, scene_im, x0 + 1, y0 + 1, radius=4)
+        draw.line([(x0, y0 + ill_strip_h + 1), (x1, y0 + ill_strip_h + 1)], fill=CARD_BORDER, width=1)
+        draw_scene_overlays(img, draw, x0 + 1, y0 + 1, card_w - 2, card["num"], card["loc"], card["tag"], fonts)
 
-        tx0 = cx0 + 7
-        tx1 = cx1 - 7
-        tw_max = tx1 - tx0  # 230 px
-        ty = cy0 + ill_strip_h + 3
+        # Text column inside the card (7px side padding).
+        tx = x0 + 7
+        text_w_max = card_w - 14  # 230 px
+        ty = y0 + ill_strip_h + 3
 
-        # Kicker
-        draw.text((tx0, ty), card["kicker"], font=f_ckick, fill=card["kicker_col"])
+        # Kicker line.
+        draw.text((tx, ty), card["kicker"], font=f_ckick, fill=card["kicker_col"])
         ty += 9
 
-        # Bold headline (wrap, max 3 lines, balanced 2 lines)
-        hl_lines = wrap_balanced(draw, card["headline"], f_chead, tw_max, prefer_two=True)
+        # Bold headline, balanced over at most 2 lines (3 allowed, tighter leading).
+        hl_lines = wrap_balanced(draw, card["headline"], f_chead, text_w_max, prefer_two=True)
         assert len(hl_lines) <= 3, f"Card {card['num']} headline > 3 lines: {hl_lines}"
         hl_step = chead_step if len(hl_lines) <= 2 else chead_step - 2
         for hl in hl_lines:
-            draw.text((tx0, ty), hl, font=f_chead, fill=INK)
+            draw.text((tx, ty), hl, font=f_chead, fill=INK)
             ty += hl_step
         ty += 1
 
-        # 2-line deck (balanced)
-        dk_lines = wrap_balanced(draw, card["deck"], f_cdeck, tw_max, prefer_two=True)
+        # Deck, balanced over 2 lines.
+        dk_lines = wrap_balanced(draw, card["deck"], f_cdeck, text_w_max, prefer_two=True)
         assert len(dk_lines) <= 2, f"Card {card['num']} deck > 2 lines: {dk_lines}"
         for dl in dk_lines:
-            draw.text((tx0, ty), dl, font=f_cdeck, fill=INK_BODY)
+            draw.text((tx, ty), dl, font=f_cdeck, fill=INK_BODY)
             ty += cdeck_step
         ty += 1
 
-        # WHY IT MATTERS
+        # WHY IT MATTERS, one line.
         wm_lbl = "WHY IT MATTERS "
         wm_w = text_w(draw, wm_lbl, f_cwhy_b)
-        assert wm_w + text_w(draw, card["why"], f_cwhy_r) <= tw_max + 2, f"Card {card['num']} WHY overflow"
-        draw.text((tx0, ty), wm_lbl, font=f_cwhy_b, fill=CRIMSON)
-        draw.text((tx0 + wm_w, ty), card["why"], font=f_cwhy_r, fill=INK)
+        assert wm_w + text_w(draw, card["why"], f_cwhy_r) <= text_w_max + 2, f"Card {card['num']} WHY overflow"
+        draw.text((tx, ty), wm_lbl, font=f_cwhy_b, fill=CRIMSON)
+        draw.text((tx + wm_w, ty), card["why"], font=f_cwhy_r, fill=INK)
         ty += cwhy_step
 
-        # Card footer: Source + status badge
-        cfoot_y = cy1 - 13
-        assert ty <= cfoot_y + 2, f"Card {card['num']} vertical overflow: ty={ty}, cfoot_y={cfoot_y}"
-        draw.line([(tx0, cfoot_y - 1), (tx1, cfoot_y - 1)], fill=RULE_LIGHT, width=1)
-        draw.text((tx0, cfoot_y + 1.5), card["source"], font=f_csrc, fill=INK_MUTED)
+        # Footer: source left, status badge right.
+        foot_y = y1 - 13
+        assert ty <= foot_y + 2, f"Card {card['num']} vertical overflow: ty={ty}, cfoot_y={foot_y}"
+        draw.line([(tx, foot_y - 1), (x1 - 7, foot_y - 1)], fill=RULE_LIGHT, width=1)
+        draw.text((tx, foot_y + 1.5), card["source"], font=f_csrc, fill=INK_MUTED)
         st = card["status"]
-        bw = int(math.ceil(text_w(draw, st, f_cbdg) + 10))
-        draw_pill(img, draw, tx1 - bw, cfoot_y + 1, st, f_cbdg, STATUS_COLORS[st], (255, 255, 255), pad_x=5, h=12, radius=6)
+        badge_w = int(math.ceil(text_w(draw, st, f_cbdg) + 10))
+        draw_pill(img, draw, x1 - 7 - badge_w, foot_y + 1, st, f_cbdg, STATUS_COLORS[st], (255, 255, 255), pad_x=5, h=12, radius=6)
 
     # ------------------------------------------------------------------
     # 7. ALSO ON SATURDAY: 29 STORIES (#14-42), 4 COLUMNS (y = 879 .. ~971)
