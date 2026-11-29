@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a deterministic 1024x1024 PNG newspaper front page for Saturday 28 Nov 2026 (v2)."""
+"""Generate a deterministic 1024x1024 PNG newspaper front page for Saturday 28 Nov 2026 (v2.1)."""
 
 from __future__ import annotations
 
@@ -467,7 +467,7 @@ V1_CATALOG = _flatten_v1_catalog()
 
 
 # =============================================================================
-# v2 EDITORIAL PRESENTATION OF THE EXACT 42 v1 STORIES (13 CARDS + 29 ALSO)
+# EDITORIAL PRESENTATION OF THE EXACT 42 v1 STORIES (13 CARDS + 29 ALSO)
 # =============================================================================
 REGION_PILLS: list[tuple[str, tuple[int, int, int]]] = [
     ("MIDDLE EAST 7", (142, 74, 32)),
@@ -929,7 +929,7 @@ class Viewport:
         y: float,
         w: float,
         h: float,
-        fill: tuple[int, ...],
+        fill: tuple[int, ...] | None,
         outline: tuple[int, ...] | None = None,
         width: float = 1.0,
     ) -> None:
@@ -1014,13 +1014,18 @@ class PILViewport(Viewport):
         y: float,
         w: float,
         h: float,
-        fill: tuple[int, ...],
+        fill: tuple[int, ...] | None,
         outline: tuple[int, ...] | None = None,
         width: float = 1.0,
     ) -> None:
         if w <= 0 or h <= 0:
             return
-        box = [int(round(x * SS)), int(round(y * SS)), int(round((x + w) * SS)) - 1, int(round((y + h) * SS)) - 1]
+        box = [
+            int(round(x * SS)),
+            int(round(y * SS)),
+            int(round((x + w) * SS)) - 1,
+            int(round((y + h) * SS)) - 1,
+        ]
         if box[2] < box[0] or box[3] < box[1]:
             return
         self._draw().rectangle(
@@ -1043,7 +1048,12 @@ class PILViewport(Viewport):
     ) -> None:
         if w <= 0 or h <= 0:
             return
-        box = [int(round(x * SS)), int(round(y * SS)), int(round((x + w) * SS)) - 1, int(round((y + h) * SS)) - 1]
+        box = [
+            int(round(x * SS)),
+            int(round(y * SS)),
+            int(round((x + w) * SS)) - 1,
+            int(round((y + h) * SS)) - 1,
+        ]
         if box[2] < box[0] or box[3] < box[1]:
             return
         self._draw().rounded_rectangle(
@@ -1199,7 +1209,6 @@ class StdlibViewport(Viewport):
         outline: tuple[int, ...] | None = None,
         width: float = 1.0,
     ) -> None:
-        # Clean chamfered/rounded rect in stdlib fallback
         self.rect(x, y, w, h, fill=fill, outline=outline, width=width)
 
     def poly(
@@ -1304,8 +1313,8 @@ class PageEngine:
         self.repo_dir = repo_dir
         self.use_pil = HAS_PIL
         self.truncations: list[str] = []
-        self._font_cache: dict[tuple[str, int], object] = {}
-        self._text_ops: list[tuple[str, float, float, str, int, tuple[int, int, int], str]] = []
+        self._font_cache: dict[tuple[str, float], object] = {}
+        self._text_ops: list[tuple[str, float, float, str, float, tuple[int, int, int], str]] = []
 
         if self.use_pil:
             self.root_vp: Viewport = PILViewport(WIDTH, HEIGHT, (*PAPER, 255))
@@ -1313,8 +1322,8 @@ class PageEngine:
             self._stdlib_buf = bytearray(bytes(PAPER) * (WIDTH * HEIGHT))
             self.root_vp = StdlibViewport(self._stdlib_buf, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT)
 
-    def _get_pil_font(self, style: str, size: int):
-        key = (style, size)
+    def _get_pil_font(self, style: str, size: float):
+        key = (style, float(size))
         if key not in self._font_cache:
             fname = {
                 "regular": "LiberationSerif-Regular.ttf",
@@ -1326,14 +1335,14 @@ class PageEngine:
         return self._font_cache[key]
 
     @staticmethod
-    def _stdlib_scale(size: int) -> int:
+    def _stdlib_scale(size: float) -> int:
         if size >= 44:
             return 5
         if size >= 18:
             return 2
         return 1
 
-    def measure_text(self, text: str, style: str, size: int) -> float:
+    def measure_text(self, text: str, style: str, size: float) -> float:
         if not text:
             return 0.0
         if self.use_pil:
@@ -1352,7 +1361,7 @@ class PageEngine:
         x: float,
         y: float,
         style: str,
-        size: int,
+        size: float,
         color: tuple[int, int, int],
         anchor: str = "lt",
     ) -> None:
@@ -1364,7 +1373,7 @@ class PageEngine:
         text: str,
         max_w: float,
         style: str,
-        size: int,
+        size: float,
         max_lines: int,
         label: str,
     ) -> list[str]:
@@ -1405,7 +1414,7 @@ class PageEngine:
         y: float,
         max_w: float,
         style: str,
-        size: int,
+        size: float,
         line_h: float,
         max_lines: int,
         color: tuple[int, int, int],
@@ -1705,30 +1714,54 @@ def draw_scene(kind: str, vp: Viewport, w: int, h: int) -> None:
         vp.circle(ax + 12, ay - 2, 2.2, fill=(238, 48, 48))
 
     elif kind == "melbourne_vote":
-        # Parliament House Victoria colonnade + Australian blue sky + Coalition banner + premier at podium
-        vp.vgrad(0, 0, w, h, (56, 108, 168), (196, 220, 240))
-        # Classical Parliament facade
-        px, pw = 22, w - 44
-        vp.rect(px, h * 0.36, pw, h * 0.46, fill=(228, 214, 188), outline=(154, 138, 112), width=1.0)
-        vp.rect(px + 10, h * 0.40, pw - 20, h * 0.36, fill=(138, 124, 102))  # recessed shadow behind columns
-        # 8 sandstone columns
+        # Parliament House Victoria dome, colonnade & column shading + Coalition banner + premier at podium
+        vp.vgrad(0, 0, w, h, (52, 104, 166), (194, 220, 242))
+        cx_m = w * 0.50
+        # Classical cupola / dome drum & ribbed dome rising behind central pediment (in open center sky gap)
+        vp.ellipse(cx_m - 15, h * 0.09, 30, 17, fill=(134, 156, 164), outline=(84, 102, 112), width=0.9)
+        vp.ellipse(cx_m - 12, h * 0.10, 15, 13, fill=(168, 188, 194))  # sunlit dome highlight
+        vp.line(cx_m - 6, h * 0.11, cx_m - 7, h * 0.22, (96, 114, 124), 0.8)
+        vp.line(cx_m, h * 0.09, cx_m, h * 0.22, (96, 114, 124), 0.8)
+        vp.line(cx_m + 6, h * 0.11, cx_m + 7, h * 0.22, (86, 104, 114), 0.8)
+        # Dome lantern + flagpole
+        vp.rect(cx_m - 3, h * 0.05, 6, 4, fill=(238, 228, 204), outline=(142, 126, 100), width=0.7)
+        vp.line(cx_m, h * 0.05, cx_m, 1.5, (72, 82, 96), 1.1)
+        vp.rect(cx_m, 2, 10, 5.5, fill=(24, 62, 148))
+        # Stone drum below dome
+        vp.rect(cx_m - 17, h * 0.21, 34, h * 0.16, fill=(228, 214, 188), outline=(148, 132, 106), width=0.8)
+        vp.rect(cx_m + 2, h * 0.21, 15, h * 0.16, fill=(192, 176, 148))
+        # Classical Parliament facade + roof balustrade + entablature shadow
+        px, pw = 20, w - 40
+        vp.rect(px + 2, h * 0.34, pw - 4, 3, fill=(238, 228, 206), outline=(156, 140, 114), width=0.7)
+        vp.rect(px, h * 0.37, pw, h * 0.41, fill=(228, 214, 188), outline=(146, 130, 104), width=1.0)
+        vp.rect(px + 2, h * 0.39, pw - 4, 2.5, fill=(154, 136, 110))  # entablature cornice shadow
+        vp.rect(px + 9, h * 0.42, pw - 18, h * 0.34, fill=(104, 92, 76))  # deep recessed colonnade shadow
+        # Arched dark window bays inside recessed colonnade
+        for i in range(7):
+            wx = px + 16 + i * ((pw - 32) / 7.0)
+            vp.rect(wx - 2.5, h * 0.46, 5, h * 0.26, fill=(68, 60, 50))
+        # 8 sandstone columns with sunlit left shaft, 3D shaded right shaft, capital & base
         for i in range(8):
-            cx = px + 14 + i * ((pw - 32) / 7.0)
-            vp.rect(cx - 2.5, h * 0.39, 5, h * 0.37, fill=(242, 232, 210))
-        # Pediment + flagpole
-        vp.poly([(w * 0.28, h * 0.36), (w * 0.50, h * 0.20), (w * 0.72, h * 0.36)], fill=(236, 224, 198), outline=(154, 138, 112), width=1.0)
-        vp.line(w * 0.50, h * 0.20, w * 0.50, 5, (80, 90, 104), 1.2)
-        vp.rect(w * 0.50, 6, 14, 8, fill=(24, 62, 148))
-        # Steps
-        vp.rect(12, h * 0.76, w - 24, 6, fill=(212, 198, 174))
-        vp.rect(4, h * 0.82, w - 8, h * 0.18, fill=(42, 68, 118))
+            col_x = px + 13 + i * ((pw - 26) / 7.0)
+            vp.rect(col_x - 2.7, h * 0.42, 3.1, h * 0.34, fill=(246, 236, 214))  # sunlit face
+            vp.rect(col_x + 0.4, h * 0.42, 2.3, h * 0.34, fill=(182, 166, 138))  # shaded face
+            vp.rect(col_x - 3.4, h * 0.41, 6.8, 2.2, fill=(238, 226, 202))  # capital
+            vp.rect(col_x - 3.3, h * 0.74, 6.6, 2.2, fill=(214, 200, 174))  # base plinth
+        # Central triangular pediment with recessed shadowed tympanum
+        vp.poly([(w * 0.29, h * 0.38), (cx_m, h * 0.22), (w * 0.71, h * 0.38)], fill=(240, 228, 204), outline=(146, 130, 104), width=1.0)
+        vp.poly([(w * 0.33, h * 0.365), (cx_m, h * 0.25), (w * 0.67, h * 0.365)], fill=(192, 176, 148))
+        # Grand tiered sandstone steps with riser shadow lines
+        vp.rect(12, h * 0.76, w - 24, 3.5, fill=(222, 208, 184))
+        vp.line(12, h * 0.79, w - 12, h * 0.79, (156, 140, 114), 1.0)
+        vp.rect(8, h * 0.795, w - 16, 3.5, fill=(204, 188, 164))
+        vp.rect(4, h * 0.83, w - 8, h * 0.17, fill=(42, 68, 118))
         # Royal-blue Coalition stage banner + podium + Jess Wilson silhouette + crowd
-        vp.rect(w * 0.34, h * 0.72, w * 0.32, h * 0.28, fill=(24, 78, 168), outline=(244, 206, 102), width=1.2)
-        vp.circle(w * 0.50, h * 0.62, 4.2, fill=(32, 36, 48))
+        vp.rect(w * 0.34, h * 0.73, w * 0.32, h * 0.27, fill=(24, 78, 168), outline=(244, 206, 102), width=1.2)
+        vp.circle(cx_m, h * 0.62, 4.2, fill=(32, 36, 48))
         vp.poly([(w * 0.45, h * 0.74), (w * 0.55, h * 0.74), (w * 0.54, h * 0.66), (w * 0.46, h * 0.66)], fill=(186, 42, 64))
         vp.line(w * 0.54, h * 0.68, w * 0.60, h * 0.60, (186, 42, 64), 2.2)  # raised arm
-        for cx in (20, 34, 48, 144, 158, 172):
-            vp.circle(cx, h - 7, 4.5, fill=(22, 30, 46))
+        for cr_x in (20, 34, 48, 144, 158, 172):
+            vp.circle(cr_x, h - 7, 4.5, fill=(22, 30, 46))
 
     elif kind == "macys_parade":
         # Midtown Manhattan avenue canyon + 3 giant festive balloons + tether lines + confetti + crowd
@@ -1853,29 +1886,58 @@ def draw_scene(kind: str, vp: Viewport, w: int, h: int) -> None:
         vp.line(12, h * 0.78, 86, h * 0.80, (244, 198, 42), 1.6)
 
     elif kind == "falklands_oil":
-        # South Atlantic sea + Falklands cliff + offshore oil drilling rig + flare + ITLOS scales
-        vp.vgrad(0, 0, w, h * 0.58, (124, 162, 198), (212, 228, 240))
+        # South Atlantic swells + Falklands cliff + 4-leg truss offshore rig + flare + ITLOS scales
+        vp.vgrad(0, 0, w, h * 0.58, (118, 158, 196), (210, 228, 242))
         # Falkland headland on left
-        vp.poly([(0, h * 0.58), (18, h * 0.46), (42, h * 0.52), (56, h * 0.58)], fill=(96, 114, 88))
-        vp.vgrad(0, h * 0.57, w, h * 0.43, (28, 78, 122), (16, 48, 82))
-        for wy in (0.66, 0.78, 0.90):
-            vp.line(10, h * wy, w - 10, h * wy, (188, 218, 238, 110), 1.1)
-        # Offshore oil platform centered in clear sky gap
-        rx = w * 0.56
-        vp.rect(rx - 20, h * 0.48, 6, h * 0.24, fill=(92, 102, 114))
-        vp.rect(rx + 14, h * 0.48, 6, h * 0.24, fill=(72, 82, 94))
-        vp.rect(rx - 28, h * 0.42, 56, 7, fill=(218, 168, 44), outline=(82, 88, 96), width=1.0)
-        vp.rect(rx - 22, h * 0.35, 18, 7, fill=(228, 232, 238))
-        # Lattice derrick
-        vp.poly([(rx - 2, h * 0.42), (rx + 10, h * 0.42), (rx + 6, h * 0.14), (rx + 2, h * 0.14)], fill=None, outline=(58, 68, 82), width=1.4)
-        vp.line(rx - 1, h * 0.34, rx + 8, h * 0.26, (58, 68, 82), 1.0)
-        vp.line(rx + 9, h * 0.34, rx, h * 0.26, (58, 68, 82), 1.0)
-        # Flare boom + orange flame
-        vp.line(rx + 24, h * 0.42, rx + 38, h * 0.30, (78, 86, 98), 1.3)
-        vp.poly([(rx + 38, h * 0.30), (rx + 43, h * 0.22), (rx + 47, h * 0.28), (rx + 42, h * 0.32)], fill=(248, 122, 32))
+        vp.poly([(0, h * 0.58), (18, h * 0.45), (42, h * 0.51), (58, h * 0.58)], fill=(92, 112, 86))
+        vp.poly([(18, h * 0.45), (34, h * 0.52), (58, h * 0.58), (42, h * 0.51)], fill=(68, 86, 64))
+        # Deep South Atlantic sea + dark rolling wave troughs
+        vp.vgrad(0, h * 0.57, w, h * 0.43, (24, 74, 118), (12, 40, 72))
+        vp.poly([(0, h * 0.69), (w * 0.28, h * 0.65), (w * 0.58, h * 0.71), (w * 0.85, h * 0.66), (w, h * 0.70), (w, h * 0.76), (0, h * 0.76)], fill=(18, 56, 94, 145))
+        vp.poly([(0, h * 0.85), (w * 0.24, h * 0.80), (w * 0.54, h * 0.86), (w * 0.82, h * 0.81), (w, h * 0.85), (w, h), (0, h)], fill=(12, 36, 64, 165))
+        # Offshore oil platform centered in clear sky gap with 4 steel legs & X-truss bracing
+        rx = w * 0.57
+        # Submerged twin pontoon beam
+        vp.rrect(rx - 26, h * 0.69, 52, 5, 2, fill=(46, 58, 74), outline=(78, 92, 110), width=0.7)
+        # Diagonal steel cross-bracing struts between legs
+        vp.line(rx - 20, h * 0.49, rx - 7, h * 0.69, (112, 126, 142), 1.1)
+        vp.line(rx - 7, h * 0.49, rx - 20, h * 0.69, (86, 98, 114), 1.0)
+        vp.line(rx - 7, h * 0.49, rx + 7, h * 0.69, (112, 126, 142), 1.1)
+        vp.line(rx + 7, h * 0.49, rx - 7, h * 0.69, (86, 98, 114), 1.0)
+        vp.line(rx + 7, h * 0.49, rx + 20, h * 0.69, (112, 126, 142), 1.1)
+        vp.line(rx + 20, h * 0.49, rx + 7, h * 0.69, (86, 98, 114), 1.0)
+        # 4 heavy vertical support legs (sunlit left + shaded right faces)
+        for lx_off, lw_leg in ((-23, 5.2), (-9, 4.4), (5, 4.4), (18, 5.2)):
+            vp.rect(rx + lx_off, h * 0.47, lw_leg * 0.56, h * 0.26, fill=(138, 150, 164))
+            vp.rect(rx + lx_off + lw_leg * 0.56, h * 0.47, lw_leg * 0.44, h * 0.26, fill=(62, 72, 86))
+        # White foamy wave collars breaking around each rig leg at waterline
+        for lx_c in (rx - 20.4, rx - 6.8, rx + 7.2, rx + 20.6):
+            vp.ellipse(lx_c - 6.0, h * 0.70, 12.0, 3.8, fill=(232, 246, 255, 215))
+        # Steel sub-deck girder + safety-yellow main deck + quarters + crane
+        vp.rect(rx - 27, h * 0.465, 54, 3.2, fill=(68, 78, 92))
+        vp.rect(rx - 29, h * 0.415, 58, 5.5, fill=(224, 172, 44), outline=(78, 86, 96), width=0.9)
+        vp.rect(rx - 23, h * 0.34, 18, 7.5, fill=(234, 238, 244), outline=(112, 122, 134), width=0.7)
+        vp.rect(rx - 20, h * 0.365, 12, 2.2, fill=(52, 84, 116))
+        vp.line(rx - 24, h * 0.415, rx - 33, h * 0.34, (92, 104, 118), 1.2)  # port crane boom
+        # Tall lattice drilling derrick
+        vp.poly([(rx - 2, h * 0.415), (rx + 10, h * 0.415), (rx + 6.5, h * 0.13), (rx + 1.5, h * 0.13)], fill=None, outline=(52, 62, 76), width=1.4)
+        for ty0, ty1 in ((0.41, 0.32), (0.32, 0.23), (0.23, 0.14)):
+            vp.line(rx - 1, h * ty0, rx + 8, h * ty1, (64, 74, 88), 0.9)
+            vp.line(rx + 9, h * ty0, rx, h * ty1, (64, 74, 88), 0.9)
+        # Flare boom + warm glow halo + two-tone flame (clear below top-right badge) + golden glint on waves
+        vp.line(rx + 25, h * 0.43, rx + 39, h * 0.36, (78, 88, 100), 1.3)
+        vp.circle(rx + 43, h * 0.34, 6.8, fill=(252, 156, 54, 82))
+        vp.poly([(rx + 39, h * 0.36), (rx + 43, h * 0.29), (rx + 48, h * 0.35), (rx + 43, h * 0.39)], fill=(248, 114, 28))
+        vp.poly([(rx + 40.5, h * 0.36), (rx + 43, h * 0.31), (rx + 45.5, h * 0.355)], fill=(255, 226, 102))
+        for gi in range(3):
+            vp.line(rx + 36 + gi * 2, h * (0.63 + gi * 0.06), rx + 46 - gi * 2, h * (0.63 + gi * 0.06), (252, 188, 92, 145), 1.2)
+        # Rolling South Atlantic whitecap swells across foreground & mid-sea
+        for wx, wyf, ww in ((8, 0.65, 22), (56, 0.64, 18), (150, 0.66, 24), (14, 0.79, 28), (64, 0.78, 24), (114, 0.81, 28), (154, 0.79, 24), (28, 0.91, 32), (92, 0.92, 34), (146, 0.90, 28)):
+            vp.line(wx, h * wyf, wx + ww * 0.55, h * wyf - 1.8, (214, 238, 252, 185), 1.4)
+            vp.line(wx + ww * 0.55, h * wyf - 1.8, wx + ww, h * wyf + 0.6, (164, 206, 234, 150), 1.1)
         # ITLOS judicial scales emblem on warm parchment medallion (below top-left pill)
-        sx, sy = 38, h * 0.52
-        vp.circle(sx, sy, 13.0, fill=(252, 246, 228, 225), outline=(176, 134, 38), width=1.0)
+        sx, sy = 36, h * 0.51
+        vp.circle(sx, sy, 12.8, fill=(252, 246, 228, 228), outline=(176, 134, 38), width=1.0)
         vp.line(sx, sy - 7, sx, sy + 8, (148, 104, 22), 1.5)
         vp.line(sx - 9, sy - 3, sx + 9, sy - 3, (148, 104, 22), 1.3)
         for bx in (sx - 9, sx + 9):
@@ -1938,27 +2000,53 @@ def draw_scene(kind: str, vp: Viewport, w: int, h: int) -> None:
         vp.ellipse(hx + 7, hy - 5, 6, 10, fill=(238, 242, 248))
 
     elif kind == "russia_sub":
-        # Arctic twilight + snowy shipyard cranes + dark sea & ice floes + surfaced nuclear submarine
-        vp.vgrad(0, 0, w, h * 0.54, (36, 52, 78), (156, 182, 204))
+        # Arctic twilight + snowy shipyard cranes + surfaced nuclear sub with sail highlights & churning wake
+        vp.vgrad(0, 0, w, h * 0.54, (34, 52, 80), (162, 188, 212))
         # Distant snowy shore & shipyard gantry cranes
-        vp.poly([(0, h * 0.54), (34, h * 0.46), (86, h * 0.50), (144, h * 0.44), (w, h * 0.52), (w, h * 0.55), (0, h * 0.55)], fill=(214, 224, 234))
-        vp.line(146, h * 0.45, 154, h * 0.30, (78, 90, 106), 1.2)
-        vp.line(154, h * 0.30, 172, h * 0.34, (78, 90, 106), 1.1)
-        vp.vgrad(0, h * 0.54, w, h * 0.46, (26, 48, 72), (14, 28, 46))
-        # Ice floes
-        vp.poly([(10, h * 0.84), (34, h * 0.82), (42, h * 0.87), (14, h * 0.89)], fill=(216, 232, 244))
-        vp.poly([(154, h * 0.86), (182, h * 0.83), (186, h * 0.88), (158, h * 0.90)], fill=(216, 232, 244))
-        # Surfaced nuclear submarine hull + sail + red waterline + wake
-        vp.ellipse(22, h * 0.62, 146, 16, fill=(34, 40, 50))
-        vp.ellipse(28, h * 0.63, 132, 6, fill=(58, 68, 82))  # specular dorsal sheen
-        vp.line(28, h * 0.72, 162, h * 0.72, (168, 44, 44), 1.6)  # red lower hull line
-        # Conning tower (sail) + dive planes + masts + ensign
-        vp.poly([(78, h * 0.64), (104, h * 0.64), (100, h * 0.46), (82, h * 0.46)], fill=(28, 34, 44))
-        vp.line(74, h * 0.53, 108, h * 0.53, (56, 64, 78), 2.0)
-        vp.line(88, h * 0.46, 88, h * 0.34, (88, 98, 112), 1.3)
-        vp.line(94, h * 0.46, 94, h * 0.38, (88, 98, 112), 1.2)
-        # White foamy bow/stern wake
-        vp.line(16, h * 0.74, 174, h * 0.74, (226, 242, 252, 195), 1.8)
+        vp.poly([(0, h * 0.54), (34, h * 0.45), (86, h * 0.50), (144, h * 0.44), (w, h * 0.52), (w, h * 0.55), (0, h * 0.55)], fill=(216, 226, 236))
+        vp.line(146, h * 0.45, 154, h * 0.30, (74, 88, 106), 1.2)
+        vp.line(154, h * 0.30, 172, h * 0.34, (74, 88, 106), 1.1)
+        vp.vgrad(0, h * 0.54, w, h * 0.46, (24, 50, 76), (10, 26, 44))
+        # Turbulent V-wake fan & cyan-white stern wash behind propeller (left/stern)
+        vp.poly([(4, h * 0.69), (34, h * 0.71), (34, h * 0.76), (4, h * 0.84)], fill=(116, 184, 216, 118))
+        vp.poly([(8, h * 0.72), (36, h * 0.72), (36, h * 0.75), (10, h * 0.80)], fill=(224, 244, 255, 175))
+        for wx_f, wy_f, wr_w in ((14, 0.74, 12), (24, 0.735, 10), (34, 0.73, 8)):
+            vp.ellipse(wx_f - wr_w, h * wy_f - 2.2, wr_w * 2, 4.4, fill=(238, 248, 255, 195))
+        # Vertical tail rudder fin at stern with icy leading-edge highlight
+        vp.poly([(27, h * 0.68), (36, h * 0.68), (33, h * 0.56), (29, h * 0.56)], fill=(30, 38, 48))
+        vp.line(33, h * 0.56, 36, h * 0.67, (146, 168, 192), 1.0)
+        # Surfaced nuclear submarine hull + dorsal specular deck + sonar bow sheen + red waterline
+        vp.ellipse(26, h * 0.61, 146, 16, fill=(30, 38, 48))
+        vp.ellipse(32, h * 0.62, 134, 5.8, fill=(68, 82, 98))  # dorsal casing sheen
+        vp.line(38, h * 0.635, 160, h * 0.635, (148, 170, 194, 185), 1.1)  # crisp upper deck highlight
+        vp.ellipse(154, h * 0.63, 16, 8, fill=(88, 106, 126, 165))  # rounded bow sonar dome highlight
+        for rx_rib in range(52, 152, 16):
+            vp.line(rx_rib, h * 0.63, rx_rib, h * 0.71, (20, 26, 36, 130), 0.8)
+        vp.line(32, h * 0.72, 166, h * 0.72, (178, 46, 44), 1.6)  # crimson lower anti-fouling stripe
+        # Conning tower (sail) with sunlit forward/top bevel highlights, bridge windows & hydroplanes
+        vp.poly([(78, h * 0.64), (106, h * 0.64), (102, h * 0.44), (82, h * 0.44)], fill=(26, 34, 44))
+        vp.poly([(95, h * 0.63), (106, h * 0.63), (102, h * 0.44), (96, h * 0.44)], fill=(78, 94, 114))  # lit forward face of sail
+        vp.line(82, h * 0.44, 102, h * 0.44, (218, 234, 248), 1.3)  # icy top brow specular rim
+        vp.line(102, h * 0.44, 106, h * 0.63, (196, 218, 238), 1.2)  # crisp leading-edge highlight
+        vp.rect(93, h * 0.475, 7.5, 2.4, fill=(214, 238, 255))  # illuminated bridge cockpit slit
+        # Sail dive planes with bright top edge
+        vp.line(74, h * 0.535, 110, h * 0.535, (42, 52, 66), 2.4)
+        vp.line(75, h * 0.525, 110, h * 0.525, (168, 190, 212), 1.1)
+        # Periscope, radar mast & tiny naval ensign
+        vp.line(88, h * 0.44, 88, h * 0.32, (124, 142, 162), 1.3)
+        vp.circle(88, h * 0.32, 1.5, fill=(208, 226, 242))
+        vp.line(95, h * 0.44, 95, h * 0.35, (112, 130, 150), 1.2)
+        vp.rect(80, h * 0.35, 7.5, 4.5, fill=(244, 248, 252))
+        vp.line(80, h * 0.35, 87.5, h * 0.395, (36, 92, 184), 0.9)
+        vp.line(80, h * 0.395, 87.5, h * 0.35, (36, 92, 184), 0.9)
+        # Continuous foamy hull waterline + curling white bow wave spray + trailing wake streaks
+        vp.line(24, h * 0.74, 174, h * 0.74, (232, 246, 255, 220), 1.9)
+        vp.poly([(164, h * 0.74), (176, h * 0.69), (182, h * 0.74), (170, h * 0.76)], fill=(240, 250, 255, 225))
+        vp.line(10, h * 0.78, 96, h * 0.77, (176, 218, 242, 165), 1.2)
+        vp.line(22, h * 0.81, 148, h * 0.78, (148, 196, 226, 130), 1.0)
+        # Ice floes in foreground
+        vp.poly([(10, h * 0.86), (34, h * 0.84), (42, h * 0.89), (14, h * 0.91)], fill=(218, 234, 246))
+        vp.poly([(152, h * 0.86), (182, h * 0.83), (186, h * 0.88), (156, h * 0.90)], fill=(218, 234, 246))
 
 
 # =============================================================================
@@ -2054,6 +2142,7 @@ def draw_world_map_panel(eng: PageEngine, x: int, y: int, w: int, h: int) -> Non
     mvp, commit = eng.mount_subviewport(mx, my, mw, mh, top_radius=0)
     # Ocean gradient + crisp graticule
     mvp.vgrad(0, 0, mw, mh, (206, 222, 236), (222, 235, 245))
+
     def proj(lat: float, lon: float) -> tuple[float, float]:
         px = (lon + 168.0) / 348.0 * mw
         py = (76.0 - lat) / 138.0 * mh
@@ -2075,18 +2164,19 @@ def draw_world_map_panel(eng: PageEngine, x: int, y: int, w: int, h: int) -> Non
         mvp.poly(pts, fill=(198, 206, 182), outline=(126, 138, 114), width=0.8)
 
     # Deep-space orbital inset box for Pin 12 (Dimorphos) in upper-left Pacific sky
-    mvp.rrect(5, 5, 62, 18, 4, fill=(18, 28, 52, 228), outline=(112, 168, 224), width=0.9)
-    mvp.ellipse(24, 8, 38, 12, fill=None, outline=(112, 204, 242, 150), width=0.8)
-    mvp.circle(55, 14, 2.2, fill=(186, 178, 164))
+    mvp.rrect(4, 4, 68, 21, 5, fill=(18, 28, 52, 232), outline=(112, 168, 224), width=0.9)
+    mvp.ellipse(27, 8.5, 40, 12, fill=None, outline=(112, 204, 242, 155), width=0.8)
+    mvp.circle(60, 14.5, 2.3, fill=(186, 178, 164))
 
-    # Compute pin marker positions (with gentle de-conflict offsets for Levant 8/9)
+    # Compute pin marker positions (spread European / Levant / Near East cluster cleanly)
     pin_offsets: dict[int, tuple[float, float]] = {
-        8: (9.5, -3.5),   # Jerusalem E-NE
-        9: (-8.5, 8.0),   # Gaza SW
-        3: (-5.0, -4.5),  # Dnipro NW
-        13: (3.0, -3.5),  # N. Russia N-NE
-        2: (4.0, 3.0),    # Gulf of Oman SE
-        4: (4.5, -2.5),   # Kunar NE
+        13: (8.0, -1.5),   # N. Russia E-NE
+        3: (-14.0, -3.0),  # Dnipro W-NW
+        8: (8.5, -7.5),    # Jerusalem NE
+        9: (-13.5, 9.5),   # Gaza SW
+        11: (-5.5, 2.0),   # Canary Is. W-SW
+        2: (5.5, 8.5),     # Gulf of Oman SE
+        4: (8.5, -4.5),    # Kunar NE
     }
     pin_centers: list[tuple[int, float, float, tuple[int, int, int]]] = []
     for c in PICTURE_CARDS:
@@ -2097,51 +2187,52 @@ def draw_world_map_panel(eng: PageEngine, x: int, y: int, w: int, h: int) -> Non
             pcol = (26, 78, 164)
         if c["lat"] is None:
             # Pin 12 inside deep space inset
-            pin_centers.append((num, 14.0, 14.0, (58, 92, 158)))
+            pin_centers.append((num, 14.5, 14.5, (58, 92, 158)))
             continue
         tx, ty = proj(float(c["lat"]), float(c["lon"]))
         ox, oy = pin_offsets.get(num, (0.0, 0.0))
-        bx = max(8.0, min(mw - 8.0, tx + ox))
-        by = max(8.0, min(mh - 8.0, ty + oy))
+        bx = max(8.5, min(mw - 8.5, tx + ox))
+        by = max(8.5, min(mh - 8.5, ty + oy))
         if abs(ox) > 1.0 or abs(oy) > 1.0:
-            mvp.line(tx, ty, bx, by, (32, 34, 42), 1.1)
-            mvp.circle(tx, ty, 1.8, fill=(22, 24, 30))
+            mvp.line(tx, ty, bx, by, (28, 32, 42), 1.2)
+            mvp.circle(tx, ty, 2.0, fill=(20, 24, 32))
         pin_centers.append((num, bx, by, pcol))
 
-    # Assert zero pin-to-pin overlap across all 13 map pins
+    # Assert wide pin-to-pin separation across all 13 map pins (>= 15.0px)
     for i in range(len(pin_centers)):
         for j in range(i + 1, len(pin_centers)):
             dx = pin_centers[i][1] - pin_centers[j][1]
             dy = pin_centers[i][2] - pin_centers[j][2]
             dist = math.hypot(dx, dy)
-            assert dist >= 13.5, f"Map pins {pin_centers[i][0]} and {pin_centers[j][0]} too close ({dist:.1f}px)"
+            assert dist >= 15.0, f"Map pins {pin_centers[i][0]} and {pin_centers[j][0]} too close ({dist:.1f}px)"
 
+    # Bold enlarged pins (outer radius 7.4 with crisp white ring + inner 5.9 colored disc)
     for num, bx, by, pcol in pin_centers:
-        mvp.circle(bx + 0.7, by + 0.9, 6.2, fill=(18, 22, 30, 80))
-        mvp.circle(bx, by, 6.2, fill=(255, 255, 255))
-        mvp.circle(bx, by, 5.1, fill=pcol)
+        mvp.circle(bx + 0.8, by + 1.0, 7.5, fill=(18, 22, 30, 90))
+        mvp.circle(bx, by, 7.4, fill=(255, 255, 255), outline=(28, 36, 48, 115), width=0.6)
+        mvp.circle(bx, by, 5.9, fill=pcol)
 
     commit()
     vp.rect(mx, my, mw, mh, fill=None, outline=RULE_DARK, width=1.0)
 
-    # Queue crisp pin numbers on 1x text layer
+    # Queue crisp 9pt bold pin numbers on 1x text layer
     for num, bx, by, _pcol in pin_centers:
-        eng.queue_text(str(num), mx + bx, my + by + 0.4, "bold", 8, (255, 255, 255), "mm")
-    eng.queue_text("space", mx + 44, my + 14, "italic", 8, (214, 232, 252), "mm")
+        eng.queue_text(str(num), mx + bx, my + by + 0.4, "bold", 9, (255, 255, 255), "mm")
+    eng.queue_text("space", mx + 47, my + 14.5, "italic", 8, (214, 232, 252), "mm")
 
-    # 3-line Pin Key below map (y = my + mh + 5)
-    ky = my + mh + 5
+    # 3-line Pin Key below map (line spacing 13.5px)
+    ky = my + mh + 4
     key_lines = [
         "1 Taipei · 2 Gulf of Oman · 3 Dnipro · 4 Kunar · 5 Melbourne",
         "6 New York · 7 Los Angeles · 8 Jerusalem · 9 Gaza · 10 Falklands",
         "11 Canary Is. · 12 Dimorphos (ESA space) · 13 N. Russia",
     ]
     for i, kl in enumerate(key_lines):
-        eng.queue_text(kl, x, ky + i * 12, "regular", 9, INK_BODY, "lt")
+        eng.queue_text(kl, x, ky + i * 13.5, "regular", 9, INK_BODY, "lt")
 
 
 # =============================================================================
-# CARD RENDERER (TOP ~40% SCENE + BADGES + SERIF HEADLINE + DECK + WHY + SOURCE)
+# CARD RENDERER (TOP SCENE + BADGES + SERIF HEADLINE + DECK + WHY + SOURCE)
 # =============================================================================
 def draw_story_card(
     eng: PageEngine,
@@ -2154,7 +2245,7 @@ def draw_story_card(
 ) -> None:
     vp = eng.root_vp
     num = int(card["num"])
-    scene_h = 82 if is_hero else 66  # ~40% of card height
+    scene_h = 78 if is_hero else 66  # Hero yields 4px extra vertical room to 16pt headline
 
     # Soft shadow + warm ivory card plate
     vp.rrect(x + 1.5, y + 2.0, w, h, 6, fill=CARD_SHADOW)
@@ -2198,9 +2289,9 @@ def draw_story_card(
     eng.queue_text(str(card["kicker"]), tx, ty, "bold", kicker_sz, card["kicker_col"], "lt")  # type: ignore[arg-type]
     ty += 12 if is_hero else 11
 
-    # Headline (2 lines bold serif)
-    hl_sz = 15 if is_hero else 12
-    hl_lh = 16.5 if is_hero else 13.0
+    # Headline (2 lines bold serif; Hero upgraded 15 -> 16pt)
+    hl_sz = 16 if is_hero else 12
+    hl_lh = 17.5 if is_hero else 13.0
     eng.draw_wrapped(
         str(card["headline"]),
         tx,
@@ -2213,9 +2304,9 @@ def draw_story_card(
         INK,
         f"card[{num}].hl",
     )
-    ty += 2 * hl_lh + (2.5 if is_hero else 2.0)
+    ty += 2 * hl_lh + (2.0 if is_hero else 2.0)
 
-    # Deck (2 lines regular serif)
+    # Deck (2 lines regular serif; Hero deck/WHY gaps tightened by 0.5px each)
     dk_sz = 10 if is_hero else 9
     dk_lh = 12.0 if is_hero else 10.6
     eng.draw_wrapped(
@@ -2230,7 +2321,7 @@ def draw_story_card(
         INK_BODY,
         f"card[{num}].deck",
     )
-    ty += 2 * dk_lh + (3.0 if is_hero else 2.2)
+    ty += 2 * dk_lh + (2.5 if is_hero else 2.2)
 
     # WHY IT MATTERS single line
     why_sz = 9 if is_hero else 8
@@ -2312,15 +2403,35 @@ def build_front_page(repo_dir: Path) -> PageEngine:
         px += pw + pill_gap
 
     # -------------------------------------------------------------------------
-    # 4. SATURDAY IN UTC BAR (y = 135 .. 155)
+    # 4. SATURDAY IN UTC BAR (y = 135 .. 155) — 7 BOLD GOLD TIMESTAMPS
     # -------------------------------------------------------------------------
     vp.rrect(margin, 135, cw, 20, 4, fill=UTC_BAR_BG)
     eng.queue_text("SATURDAY IN UTC", margin + 9, 145, "bold", 10, GOLD, "lm")
-    utc_str = (
-        "UTC+11 Victoria Coalition win  ·  UTC+8 Taipei KMT holds  ·  UTC+4:30 Kunar blast  ·  "
-        "UTC+4 Oman ship halted  ·  UTC+2 Ukraine 162 drones  ·  UTC-5 100th Macy's  ·  UTC-8 LAX M5.0"
-    )
-    eng.queue_text(utc_str, margin + 108, 145, "regular", 10, (236, 240, 248), "lm")
+    vp.line(margin + 104, 139, margin + 104, 151, (76, 92, 118), 1.0)
+    utc_segments = [
+        ("UTC+11", " Victoria Coalition win"),
+        ("UTC+8", " Taipei KMT holds"),
+        ("UTC+4:30", " Kunar blast"),
+        ("UTC+4", " Oman ship halted"),
+        ("UTC+2", " Ukraine 162 drones"),
+        ("UTC-5", " 100th Macy's"),
+        ("UTC-8", " LAX M5.0"),
+    ]
+    ux = float(margin + 111)
+    ux_right = float(WIDTH - margin - 9)
+    seg_widths = [
+        (eng.measure_text(ut, "bold", 10), eng.measure_text(ev, "regular", 10))
+        for ut, ev in utc_segments
+    ]
+    total_seg_w = sum(tw_u + tw_e for tw_u, tw_e in seg_widths)
+    utc_gap = max(8.0, (ux_right - ux - total_seg_w) / float(len(utc_segments) - 1))
+    for idx_u, ((ut, ev), (tw_u, tw_e)) in enumerate(zip(utc_segments, seg_widths)):
+        eng.queue_text(ut, ux, 145, "bold", 10, GOLD, "lm")
+        eng.queue_text(ev, ux + tw_u, 145, "regular", 10, (236, 240, 248), "lm")
+        ux += tw_u + tw_e
+        if idx_u + 1 < len(utc_segments):
+            eng.queue_text("·", ux + utc_gap / 2.0, 145, "bold", 10, (164, 178, 202), "mm")
+            ux += utc_gap
 
     # -------------------------------------------------------------------------
     # 5 & 6. 13 STORY CARDS GRID (3 + 5 + 5) + THE DAY IN NUMBERS
@@ -2332,22 +2443,22 @@ def build_front_page(repo_dir: Path) -> PageEngine:
     for i in range(3):
         draw_story_card(eng, PICTURE_CARDS[i], margin + i * (hero_w + gap), r1_y, hero_w, r1_h, is_hero=True)
 
-    # THE DAY IN NUMBERS dark navy panel
+    # THE DAY IN NUMBERS dark navy panel (24pt numbers, 35.2 pitch, +2px desc baseline)
     num_x = margin + 3 * (hero_w + gap)
     num_w = cw - 3 * (hero_w + gap)  # 236 px
     vp.rrect(num_x + 1.5, r1_y + 2.0, num_w, r1_h, 6, fill=CARD_SHADOW)
     vp.rrect(num_x, r1_y, num_w, r1_h, 6, fill=NAVY_PANEL, outline=(46, 62, 88), width=1.0)
     eng.queue_text("THE DAY IN NUMBERS", num_x + 10, r1_y + 8, "bold", 11, GOLD, "lt")
-    vp.line(num_x + 10, r1_y + 23, num_x + num_w - 10, r1_y + 23, (56, 74, 104), 1.0)
+    vp.line(num_x + 10, r1_y + 22, num_x + num_w - 10, r1_y + 22, (56, 74, 104), 1.0)
 
-    ny = r1_y + 26
+    ny = float(r1_y + 25)
     for idx_n, (big_val, v_col, desc) in enumerate(DAY_NUMBERS):
         shown_desc = "drones launched at Ukraine (AP)" if (not eng.use_pil and idx_n == 0) else desc
-        eng.queue_text(big_val, num_x + 10, ny - 1, "bold", 22, v_col, "lt")
-        eng.queue_text(shown_desc, num_x + 10, ny + 21, "regular", 9, (226, 232, 242), "lt")
+        eng.queue_text(big_val, num_x + 10, ny - 1, "bold", 24, v_col, "lt")
+        eng.queue_text(shown_desc, num_x + 10, ny + 23, "regular", 9, (226, 232, 242), "lt")
         if idx_n + 1 < len(DAY_NUMBERS):
-            vp.line(num_x + 10, ny + 33, num_x + num_w - 10, ny + 33, (44, 60, 88), 0.8)
-        ny += 34.8
+            vp.line(num_x + 10, ny + 34.0, num_x + num_w - 10, ny + 34.0, (44, 60, 88), 0.8)
+        ny += 35.2
 
     # Row 2: Cards 4..8 (5 x 192 x 172)
     r2_y, r2_h = 371, 172
@@ -2384,6 +2495,11 @@ def build_front_page(repo_dir: Path) -> PageEngine:
     row_pitch = 18.6
     base_ay = sec_y + 21
 
+    # Crisp vertical column rules between the 3 ALSO columns
+    for c_div in (1, 2):
+        vx_div = margin + c_div * col_w_a + (c_div - 0.5) * col_gap_a
+        vp.line(vx_div, base_ay - 1, vx_div, base_ay + 10 * row_pitch - 4, (194, 184, 168), 0.8)
+
     for idx_a, (snum, _vid, place, summary, src, bcol) in enumerate(ALSO_STORIES):
         c_idx = idx_a // 10
         r_idx = idx_a % 10
@@ -2417,7 +2533,7 @@ def build_front_page(repo_dir: Path) -> PageEngine:
         eng.queue_text(src_disp, tx_cur + pw_s, ay + 2, "regular", 8, INK_MUTED, "lt")
 
         if r_idx < 9 and idx_a + 1 != len(ALSO_STORIES):
-            vp.line(ax + 17, ay + 15.2, ax + col_w_a, ay + 15.2, (226, 220, 208), 0.7)
+            vp.line(ax + 17, ay + 15.2, ax + col_w_a, ay + 15.2, (186, 176, 158), 0.9)
 
     draw_world_map_panel(eng, map_x, sec_y, map_w, 208)
 
@@ -2448,11 +2564,11 @@ def build_front_page(repo_dir: Path) -> PageEngine:
     )
 
     # -------------------------------------------------------------------------
-    # 10. HOW SURE LEGEND + 14-SOURCE FOOTNOTE (y = 989 .. 1020)
+    # 10. HOW SURE LEGEND (10px GAP) + 8.5pt 14-SOURCE FOOTNOTE (y = 989 .. 1020)
     # -------------------------------------------------------------------------
     hs_y = 990
     eng.queue_text("HOW SURE:", margin, hs_y + 6, "bold", 9, INK, "lm")
-    lx = margin + 62
+    lx = float(margin + 62)
     legend_items = [
         ("OFFICIAL", "court, agency or aid body record"),
         ("CONFIRMED", "major wire or multi-outlet report"),
@@ -2466,14 +2582,14 @@ def build_front_page(repo_dir: Path) -> PageEngine:
         eng.queue_text(bname, lx + bw / 2.0, hs_y + 6.1, "bold", 8, b_fg, "mm")
         lx += bw + 5
         eng.queue_text(bdesc, lx, hs_y + 6, "regular", 9, INK_BODY, "lm")
-        lx += eng.measure_text(bdesc, "regular", 9) + 14
+        lx += eng.measure_text(bdesc, "regular", 9) + 10
 
     eng.queue_text(
         "Sources (all 14 in v1): AP, Reuters, USGS, ITLOS, ESA, MSF, UKMTO, ABC, Dawn, Japan Times, The Hindu, NDTV, The Hear, Open Chronicle. Original deterministic vector art & map.",
         WIDTH / 2.0,
         1009,
         "regular",
-        9,
+        8.5,
         INK_MUTED,
         "mt",
     )
