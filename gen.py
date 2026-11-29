@@ -1239,7 +1239,7 @@ def generate_newspaper() -> Path:
 
     hero_card = PICTURE_CARDS[0]
     ill_x0, ill_y0 = hero_x0 + 6, hero_y0 + 5
-    ill_w, ill_total_h = 588, 145
+    ill_w, ill_total_h = 588, 125
     banner_h = 21
     scene_h = ill_total_h - banner_h
     taipei_img = render_scene("taipei", ill_w, scene_h, fonts)
@@ -1281,13 +1281,17 @@ def generate_newspaper() -> Path:
             lx += text_w(draw, " · ", f_wleg)
     cy += 10
 
-    # 22 squares in 1 row (KMT 11 blue, Indep 1 grey, DPP 10 green)
+    # 22 squares as a 2-row x 11-col waffle grid (KMT 11 blue, Indep 1 grey, DPP 10 green)
     sq_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
-    sq_w, sq_h, sq_gx = 15, 11, 4
+    wf_cols, wf_gx, wf_gy, sq_h = 11, 4, 2, 9
+    wf_cw = (rw - (wf_cols - 1) * wf_gx) / wf_cols
     for idx_sq, scol in enumerate(sq_cols):
-        sx = rx0 + idx_sq * (sq_w + sq_gx)
-        draw.rectangle([sx, cy, sx + sq_w, cy + sq_h], fill=scol)
-    cy += sq_h + 2
+        wf_r, wf_c = divmod(idx_sq, wf_cols)
+        sx = int(round(rx0 + wf_c * (wf_cw + wf_gx)))
+        sx2 = int(round(rx0 + wf_c * (wf_cw + wf_gx) + wf_cw)) - 1
+        sy = cy + wf_r * (sq_h + wf_gy)
+        draw.rectangle([sx, sy, sx2, sy + sq_h - 1], fill=scol)
+    cy += 2 * sq_h + wf_gy + 2
 
     # Vote-share bar split 53.7% blue / 45.7% green
     bar_h = 12
@@ -1308,21 +1312,33 @@ def generate_newspaper() -> Path:
     draw.text((rx0, cy), hero_card["kicker"], font=f_hkick, fill=hero_card["kicker_col"])
     cy += 10
 
-    f_hhead = fonts.get("bold", 18)
+    h_size = 18
+    for _sz in (23, 22, 21, 20, 19, 18):
+        _f = fonts.get("bold", _sz)
+        if len(wrap_balanced(draw, hero_card["headline"], _f, rw, prefer_two=False)) <= 1:
+            h_size = _sz
+            break
+    f_hhead = fonts.get("bold", h_size)
     h_lines = wrap_balanced(draw, hero_card["headline"], f_hhead, rw, prefer_two=False)
     assert len(h_lines) <= 2, f"Hero headline wrapped to {len(h_lines)} lines"
     for hl in h_lines:
         draw.text((rx0, cy), hl, font=f_hhead, fill=INK)
-        cy += 18
-    cy += 2
+        cy += h_size
+    cy += 3
 
     # Deck (1 line at full hero width)
-    f_hdeck = fonts.get("reg", 8.8)
+    hd_size = 8.8
+    for _sz in (10, 9.6, 9.2, 8.8):
+        _f = fonts.get("reg", _sz)
+        if len(wrap_balanced(draw, hero_card["deck"], _f, rw, prefer_two=False)) <= 2:
+            hd_size = _sz
+            break
+    f_hdeck = fonts.get("reg", hd_size)
     d_lines = wrap_balanced(draw, hero_card["deck"], f_hdeck, rw, prefer_two=False)
     assert len(d_lines) <= 2, f"Hero deck wrapped to {len(d_lines)} lines"
     for dl in d_lines:
         draw.text((rx0, cy), dl, font=f_hdeck, fill=INK_BODY)
-        cy += 10
+        cy += 11
     cy += 2
 
     # WHY IT MATTERS
@@ -1400,13 +1416,39 @@ def generate_newspaper() -> Path:
     card_h = 153
     col_gap = 8
     row_gap = 4
-    ill_strip_h = 72
+    ill_strip_h = 56
 
     f_ckick = fonts.get("bold", 8.2)
-    f_chead = fonts.get("bold", 13)
-    f_cdeck = fonts.get("reg", 8.8)
-    f_cwhy_b = fonts.get("bold", 8)
-    f_cwhy_r = fonts.get("reg", 8.2)
+    _tw_max = card_w - 14
+    ch_size = 13
+    for _sz in (15, 14.5, 14, 13.5, 13):
+        _f = fonts.get("bold", _sz)
+        if all(len(wrap_balanced(draw, _c["headline"], _f, _tw_max, prefer_two=True)) <= 2
+               for _c in PICTURE_CARDS[1:]):
+            ch_size = _sz
+            break
+    cd_size = 8.8
+    for _sz in (10, 9.6, 9.2, 8.8):
+        _f = fonts.get("reg", _sz)
+        if all(len(wrap_balanced(draw, _c["deck"], _f, _tw_max, prefer_two=True)) <= 2
+               for _c in PICTURE_CARDS[1:]):
+            cd_size = _sz
+            break
+    cw_b, cw_r = 8, 8.2
+    for _b, _r in ((8.8, 9.0), (8.5, 8.7), (8.2, 8.4), (8, 8.2)):
+        _fb = fonts.get("bold", _b)
+        _fr = fonts.get("reg", _r)
+        _wl = text_w(draw, "WHY IT MATTERS ", _fb)
+        if all(_wl + text_w(draw, _c["why"], _fr) <= _tw_max for _c in PICTURE_CARDS[1:]):
+            cw_b, cw_r = _b, _r
+            break
+    chead_step = int(ch_size) + 1
+    cdeck_step = cd_size + 1.2
+    cwhy_step = cw_r + 1.5
+    f_chead = fonts.get("bold", ch_size)
+    f_cdeck = fonts.get("reg", cd_size)
+    f_cwhy_b = fonts.get("bold", cw_b)
+    f_cwhy_r = fonts.get("reg", cw_r)
     f_csrc = fonts.get("bold", 8.2)
     f_cbdg = fonts.get("bold", 7.8)
 
@@ -1436,7 +1478,7 @@ def generate_newspaper() -> Path:
         # Bold headline (wrap, max 3 lines, balanced 2 lines)
         hl_lines = wrap_balanced(draw, card["headline"], f_chead, tw_max, prefer_two=True)
         assert len(hl_lines) <= 3, f"Card {card['num']} headline > 3 lines: {hl_lines}"
-        hl_step = 13 if len(hl_lines) <= 2 else 11
+        hl_step = chead_step if len(hl_lines) <= 2 else chead_step - 2
         for hl in hl_lines:
             draw.text((tx0, ty), hl, font=f_chead, fill=INK)
             ty += hl_step
@@ -1447,7 +1489,7 @@ def generate_newspaper() -> Path:
         assert len(dk_lines) <= 2, f"Card {card['num']} deck > 2 lines: {dk_lines}"
         for dl in dk_lines:
             draw.text((tx0, ty), dl, font=f_cdeck, fill=INK_BODY)
-            ty += 9.5
+            ty += cdeck_step
         ty += 1
 
         # WHY IT MATTERS
@@ -1456,7 +1498,7 @@ def generate_newspaper() -> Path:
         assert wm_w + text_w(draw, card["why"], f_cwhy_r) <= tw_max + 2, f"Card {card['num']} WHY overflow"
         draw.text((tx0, ty), wm_lbl, font=f_cwhy_b, fill=CRIMSON)
         draw.text((tx0 + wm_w, ty), card["why"], font=f_cwhy_r, fill=INK)
-        ty += 9.5
+        ty += cwhy_step
 
         # Card footer: Source + status badge
         cfoot_y = cy1 - 13
