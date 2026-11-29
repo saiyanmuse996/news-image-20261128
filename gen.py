@@ -670,8 +670,15 @@ def render_scene(scene_id: str, w: int, h: int, fonts: FontBank, S: int = 3) -> 
         d.line([(tx, top_y - 23 * S), (tx, top_y - 8 * S)], fill=(38, 76, 92), width=2 * S)
         d.ellipse([tx - 2 * S, top_y - 24 * S, tx + 2 * S, top_y - 20 * S], fill=(214, 62, 54))
 
+        # Soft clouds drifting in the upper sky (v11: more sky depth).
+        for clx, cly, clw, clh in [(0.10, 0.10, 0.13, 0.045), (0.52, 0.06, 0.11, 0.04), (0.78, 0.16, 0.12, 0.04)]:
+            cx0, cy0 = int(W * clx), int(H * cly)
+            d.ellipse([cx0, cy0, cx0 + int(W * clw), cy0 + int(H * clh)], fill=(238, 242, 246))
+            d.ellipse([cx0 + int(W * clw * 0.2), cy0 - int(H * clh * 0.4),
+                       cx0 + int(W * clw * 0.75), cy0 + int(H * clh * 0.7)], fill=(238, 242, 246))
+
         # Warplanes in sky with contrails
-        jets = [(0.17, 0.27, 0.96), (0.31, 0.35, 0.86), (0.42, 0.23, 0.78), (0.24, 0.44, 0.72)]
+        jets = [(0.17, 0.27, 0.96), (0.31, 0.35, 0.86), (0.42, 0.23, 0.78), (0.24, 0.44, 0.72), (0.55, 0.31, 0.68)]
         for jx, jy, jsc in jets:
             cx, cy = W * jx, H * jy
             d.line([(cx - 38 * S * jsc, cy + 5 * S), (cx - 12 * S * jsc, cy + 1 * S)], fill=(244, 248, 252), width=2 * S)
@@ -709,6 +716,11 @@ def render_scene(scene_id: str, w: int, h: int, fonts: FontBank, S: int = 3) -> 
         for wy in range(int(H * 0.63), H, 7 * S):
             for wx in range(8 * S, W - 12 * S, 28 * S):
                 d.line([(wx, wy), (wx + 14 * S, wy)], fill=(86, 142, 178), width=S)
+        # Small patrol boat on the left horizon (v11: a second vessel).
+        py = int(H * 0.60)
+        d.polygon([(int(W * 0.07), py), (int(W * 0.20), py), (int(W * 0.18), py + 6 * S), (int(W * 0.09), py + 6 * S)], fill=(58, 70, 84))
+        d.rectangle([int(W * 0.11), py - 6 * S, int(W * 0.16), py], fill=(42, 52, 64))
+        d.line([(int(W * 0.135), py - 6 * S), (int(W * 0.135), py - 11 * S)], fill=(42, 52, 64), width=S)
         hy = int(H * 0.68)
         d.polygon(
             [(int(W * 0.34), hy), (int(W * 0.86), hy), (int(W * 0.82), hy + 12 * S), (int(W * 0.37), hy + 12 * S)],
@@ -732,7 +744,7 @@ def render_scene(scene_id: str, w: int, h: int, fonts: FontBank, S: int = 3) -> 
             cx, cy = int(W * bx), int(H * by)
             d.ellipse([cx - br * S, cy - br * S, cx + br * S, cy + br * S], fill=(246, 138, 42))
             d.ellipse([cx - 3.5 * S, cy - 3.5 * S, cx + 3.5 * S, cy + 3.5 * S], fill=(255, 238, 160))
-        for dx, dy in [(0.27, 0.34), (0.37, 0.46), (0.72, 0.40)]:
+        for dx, dy in [(0.27, 0.34), (0.37, 0.46), (0.72, 0.40), (0.55, 0.28), (0.83, 0.52)]:
             cx, cy = int(W * dx), int(H * dy)
             d.polygon([(cx + 8 * S, cy + 2 * S), (cx - 7 * S, cy - 6 * S), (cx - 4 * S, cy + 6 * S)], fill=(224, 232, 244))
         d.rectangle([0, int(H * 0.84), W, H], fill=(18, 34, 58))
@@ -1288,100 +1300,107 @@ def generate_newspaper() -> Path:
             ux += step_gap
 
     # ------------------------------------------------------------------
-    # 5. HERO ROW (y = 148 .. 404, height = 256) — v6: full-width tall
-    #    illustration on top, waffle + vote bar below, then headline.
+    # 5. HERO ROW (y = 162 .. 356, height = 194) — v11: back to the v5
+    #    side-by-side hero (illustration left, editorial right), which
+    #    scored best (0.983928); the v6/v10 full-width hero scored lower.
     #    Hero Card 1 (600px, 60%) + Map Card (392px, ~40%)
     # ------------------------------------------------------------------
-    hero_y0, hero_y1 = 148, 404
+    hero_y0, hero_y1 = 162, 356
     hero_x0, hero_x1 = MX, MX + 600
     map_x0, map_x1 = hero_x1 + 8, WIDTH - MX  # 620 .. 1012 (392px)
 
     aa_round_rect(img, hero_x0, hero_y0, hero_x1 - hero_x0, hero_y1 - hero_y0, 5, CARD_BG, border_col=CARD_BORDER)
     aa_round_rect(img, map_x0, hero_y0, map_x1 - map_x0, hero_y1 - hero_y0, 5, CARD_BG, border_col=CARD_BORDER)
 
-    # Hero picture: Taipei scene across the top (125px tall, stat banner included).
+    # Hero picture: Taipei scene on the left (266 x 161), stat banner below.
     hero_card = PICTURE_CARDS[0]
-    pic_x, pic_y = hero_x0 + 6, hero_y0 + 5
-    pic_w, pic_h = 588, 125
-    stat_h = 21
-    taipei_img = render_scene("taipei", pic_w, pic_h - stat_h, fonts)
-    img.paste(taipei_img, (pic_x, pic_y))
-    draw_scene_overlays(img, draw, pic_x, pic_y, pic_w, 1, hero_card["loc"], hero_card["tag"], fonts)
+    ill_x0, ill_y0 = hero_x0 + 6, hero_y0 + 6
+    ill_w, ill_total_h = 266, 182
+    banner_h = 21
+    scene_h = ill_total_h - banner_h
+    taipei_img = render_scene("taipei", ill_w, scene_h, fonts)
+    img.paste(taipei_img, (ill_x0, ill_y0))
+    draw_scene_overlays(img, draw, ill_x0, ill_y0, ill_w, 1, hero_card["loc"], hero_card["tag"], fonts)
 
-    # Navy stat banner pinned to the bottom edge of the picture.
-    banner_y = pic_y + (pic_h - stat_h)
-    draw.rectangle([pic_x, banner_y, pic_x + pic_w, banner_y + stat_h], fill=NAVY_DARK)
-    draw.rectangle([pic_x, banner_y, pic_x + 5, banner_y + stat_h], fill=CRIMSON)
-    f_stat = fonts.get("bold", 12.5)
+    # Stat banner "53.7% IN TAIPEI" across bottom edge of illustration
+    by0 = ill_y0 + scene_h
+    draw.rectangle([ill_x0, by0, ill_x0 + ill_w, by0 + banner_h], fill=NAVY_DARK)
+    draw.rectangle([ill_x0, by0, ill_x0 + 5, by0 + banner_h], fill=CRIMSON)
+    f_stat = fonts.get("bold", 11.5)
     stat_txt = "53.7% IN TAIPEI"
-    stat_w = text_w(draw, stat_txt, f_stat)
-    draw.text((pic_x + (pic_w - stat_w) / 2, banner_y + 4), stat_txt, font=f_stat, fill=(255, 255, 255))
-    draw.rectangle([pic_x, pic_y, pic_x + pic_w - 1, pic_y + pic_h - 1], outline=CARD_BORDER, width=1)
+    stw = text_w(draw, stat_txt, f_stat)
+    draw.text((ill_x0 + (ill_w - stw) / 2, by0 + 4), stat_txt, font=f_stat, fill=(255, 255, 255))
+    draw.rectangle([ill_x0, ill_y0, ill_x0 + ill_w - 1, ill_y0 + ill_total_h - 1], outline=CARD_BORDER, width=1)
 
-    # Full-width editorial under the picture: waffle grid + vote-share bar,
-    # then kicker, headline, deck, WHY IT MATTERS.
-    rx0 = pic_x  # 18
-    rx1 = hero_x1 - 8  # 604
-    rw = rx1 - rx0  # 586
-    cy = pic_y + pic_h + 2  # 300
+    # Right editorial & election data visual column inside Hero Card
+    rx0 = ill_x0 + ill_w + 10  # 294
+    rx1 = hero_x1 - 8          # 604
+    rw = rx1 - rx0             # 310
+    cy = hero_y0 + 5
 
-    # Election data visual: label on the left, colour key on the right.
-    f_wlbl = fonts.get("bold", 8.2)
-    draw.text((rx0, cy), "22 CITIES AND COUNTIES — UNOFFICIAL COUNT", font=f_wlbl, fill=NAVY_DARK)
-    f_wleg = fonts.get("bold", 8.4)
-    key_items = [(KMT_BLUE, "KMT 11"), (INDEP_GREY, "Indep. 1"), (DPP_GREEN, "DPP 10")]
-    key_w = sum(10 + text_w(draw, key_t, f_wleg) for _, key_t in key_items)
-    key_w += 2 * text_w(draw, " · ", f_wleg)
-    kx = rx1 - key_w
-    for ki, (sq_c, key_t) in enumerate(key_items):
-        draw.rectangle([kx, cy + 1, kx + 7, cy + 8], fill=sq_c)
-        kx += 10
-        draw.text((kx, cy), key_t, font=f_wleg, fill=INK)
-        kx += text_w(draw, key_t, f_wleg)
-        if ki < len(key_items) - 1:
-            draw.text((kx, cy), " · ", font=f_wleg, fill=INK_MUTED)
-            kx += text_w(draw, " · ", f_wleg)
-    cy += 10
-
-    # Waffle: 22 seats as a 2-row x 11-col grid (KMT 11 blue, Indep. 1 grey, DPP 10 green).
-    seat_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
-    waffle_h = draw_waffle_grid(draw, rx0, cy, rw, seat_cols, 11, 9, 4, 2)
-    cy += waffle_h + 2
-
-    # Vote-share bar: 53.7% KMT blue / 45.7% DPP green, the rest neutral.
-    bar_h = 12
-    kmt_w = int(round(rw * 0.537))
-    dpp_w = int(round(rw * 0.457))
-    mid_w = rw - kmt_w - dpp_w
-    draw.rectangle([rx0, cy, rx0 + kmt_w, cy + bar_h], fill=KMT_BLUE)
-    if mid_w > 0:
-        draw.rectangle([rx0 + kmt_w, cy, rx0 + kmt_w + mid_w, cy + bar_h], fill=(208, 206, 200))
-    draw.rectangle([rx0 + kmt_w + mid_w, cy, rx0 + rw, cy + bar_h], fill=DPP_GREEN)
-    f_vbar = fonts.get("bold", 8.5)
-    draw.text((rx0 + 5, cy + 1), "Chiang, KMT: 53.7%", font=f_vbar, fill=(255, 255, 255))
-    shen_txt = "Shen 45.7%"
-    draw.text((rx0 + rw - text_w(draw, shen_txt, f_vbar) - 5, cy + 1), shen_txt, font=f_vbar, fill=(255, 255, 255))
-    cy += bar_h + 3
-
-    # Kicker above the headline.
     f_hkick = fonts.get("bold", 8.8)
     draw.text((rx0, cy), hero_card["kicker"], font=f_hkick, fill=hero_card["kicker_col"])
-    cy += 10
+    cy += 12
 
-    # Headline: largest size that still fits on a single line (23pt ceiling).
-    h_size, f_hhead, h_lines = fit_text(
-        draw, fonts, "bold", hero_card["headline"], rw, (23, 22, 21, 20, 19, 18), 1
-    )
+    f_hhead = fonts.get("bold", 16.5)
+    h_lines = wrap_balanced(draw, hero_card["headline"], f_hhead, rw, prefer_two=True)
     assert len(h_lines) <= 2, f"Hero headline wrapped to {len(h_lines)} lines"
     for hl in h_lines:
         draw.text((rx0, cy), hl, font=f_hhead, fill=INK)
-        cy += h_size
-    cy += 3
+        cy += 17.5
+    cy = int(round(cy)) + 3
 
-    # Deck: largest size that fits in two lines across the full hero width (10pt ceiling).
-    hd_size, f_hdeck, d_lines = fit_text(
-        draw, fonts, "reg", hero_card["deck"], rw, (10, 9.6, 9.2, 8.8), 2
-    )
+    # Election Data Visual: Waffle of 22 squares in 2 rows of 11 + legend + vote-share bar
+    f_wlbl = fonts.get("bold", 8.2)
+    draw.text((rx0, cy), "22 CITIES AND COUNTIES — UNOFFICIAL COUNT", font=f_wlbl, fill=NAVY_DARK)
+    cy += 11
+
+    # 22 squares in 2 rows of 11 (KMT 11 blue, Indep 1 grey, DPP 10 green)
+    sq_cols = [KMT_BLUE] * 11 + [INDEP_GREY] * 1 + [DPP_GREEN] * 10
+    sq_w, sq_h, sq_gx, sq_gy = 15, 11, 4, 3
+    for idx_sq, scol in enumerate(sq_cols):
+        r_i = idx_sq // 11
+        c_i = idx_sq % 11
+        sx = rx0 + c_i * (sq_w + sq_gx)
+        sy = cy + r_i * (sq_h + sq_gy)
+        draw.rectangle([sx, sy, sx + sq_w, sy + sq_h], fill=scol)
+
+    cy += 2 * sq_h + sq_gy + 3
+    f_wleg = fonts.get("bold", 8.4)
+    lx = rx0
+    for sq_c, leg_t, sep_after in [
+        (KMT_BLUE, "KMT 11", True),
+        (INDEP_GREY, "Indep. 1", True),
+        (DPP_GREEN, "DPP 10", False),
+    ]:
+        draw.rectangle([lx, cy + 1, lx + 7, cy + 8], fill=sq_c)
+        lx += 10
+        draw.text((lx, cy), leg_t, font=f_wleg, fill=INK)
+        lx += text_w(draw, leg_t, f_wleg)
+        if sep_after:
+            s_dot = " · "
+            draw.text((lx, cy), s_dot, font=f_wleg, fill=INK_MUTED)
+            lx += text_w(draw, s_dot, f_wleg)
+    cy += 12
+
+    # Vote-share bar split 53.7% blue / 45.7% green
+    bar_h = 16
+    w_kmt = int(round(rw * 0.537))
+    w_dpp = int(round(rw * 0.457))
+    w_rem = rw - w_kmt - w_dpp
+    draw.rectangle([rx0, cy, rx0 + w_kmt, cy + bar_h], fill=KMT_BLUE)
+    if w_rem > 0:
+        draw.rectangle([rx0 + w_kmt, cy, rx0 + w_kmt + w_rem, cy + bar_h], fill=(208, 206, 200))
+    draw.rectangle([rx0 + w_kmt + w_rem, cy, rx0 + rw, cy + bar_h], fill=DPP_GREEN)
+    f_vbar = fonts.get("bold", 8.5)
+    draw.text((rx0 + 5, cy + 3), "Chiang, KMT: 53.7%", font=f_vbar, fill=(255, 255, 255))
+    shen_txt = "Shen 45.7%"
+    draw.text((rx0 + rw - text_w(draw, shen_txt, f_vbar) - 5, cy + 3), shen_txt, font=f_vbar, fill=(255, 255, 255))
+    cy += bar_h + 5
+
+    # 2-line Deck
+    f_hdeck = fonts.get("reg", 8.8)
+    d_lines = wrap_balanced(draw, hero_card["deck"], f_hdeck, rw, prefer_two=True)
     assert len(d_lines) <= 2, f"Hero deck wrapped to {len(d_lines)} lines"
     for dl in d_lines:
         draw.text((rx0, cy), dl, font=f_hdeck, fill=INK_BODY)
@@ -1429,7 +1448,7 @@ def generate_newspaper() -> Path:
     draw.text((mx1 - text_w(draw, msub, f_msub), hero_y0 + 6), msub, font=f_msub, fill=INK_MUTED)
     draw.line([(mx0, hero_y0 + 18), (mx1, hero_y0 + 18)], fill=RULE_LIGHT, width=1)
 
-    map_img_h = 191
+    map_img_h = 136
     map_img = render_world_map(mw, map_img_h, fonts)
     img.paste(map_img, (mx0, hero_y0 + 21))
 
@@ -1456,13 +1475,14 @@ def generate_newspaper() -> Path:
     assert leg_y + 10 <= hero_y1 - 1, f"Map legend overflow: leg_y={leg_y}"
 
     # ------------------------------------------------------------------
-    # 6. CARDS 2-13: 3 ROWS OF 4 (y = 408 .. 875)
+    # 6. CARDS 2-13: 3 ROWS OF 4 (y = 362 .. 824) — v11: back to the v5
+    #    grid origin; strips a touch taller (56) so the scenes read.
     # ------------------------------------------------------------------
-    grid_y0 = 408
+    grid_y0 = 362
     card_w = 244
-    card_h = 153
+    card_h = 150
     col_gap = 8
-    row_gap = 4
+    row_gap = 6
     ill_strip_h = 56
 
     # Card type sizes, picked once so every card uses the same ladder.
@@ -1536,7 +1556,7 @@ def generate_newspaper() -> Path:
         draw_pill(img, draw, x1 - 7 - badge_w, foot_y + 1, st, f_cbdg, STATUS_COLORS[st], (255, 255, 255), pad_x=5, h=12, radius=6)
 
     # ------------------------------------------------------------------
-    # 7. ALSO ON SATURDAY: 29 STORIES (#14-42), 4 COLUMNS (y = 879 .. ~971)
+    # 7. ALSO ON SATURDAY: 29 STORIES (#14-42), 4 COLUMNS (y = 828 .. ~920)
     # ------------------------------------------------------------------
     also_y0 = grid_y0 + 3 * card_h + 2 * row_gap + 4
     f_ahdr = fonts.get("bold", 9.5)
